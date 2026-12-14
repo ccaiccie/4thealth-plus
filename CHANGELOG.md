@@ -4,6 +4,9 @@ All notable changes to 4THealth+ are documented in this file.
 
 ## [Unreleased]
 
+### Shared security checks
+- **Added: shared security checks.** `.github/workflows/security-checks.yml` runs the Gatecrest Labs shared security workflow (kept in `gatecrest-labs/.github`) on every pull request, on pushes to `main` and `develop`, and every Monday: CodeQL for Python, JavaScript and the workflow files, a gitleaks secret scan, and dependency review on pull requests. The checks warn instead of failing for now, so they do not hold up a pull request.
+
 ### Firewalls detail tabs & neighbor health
 - **Changed: tabbed device detail.** The Firewalls device detail modal is now tabbed: **Overview** (FortiGuard, VDOMs), **Interfaces**, **Routing** (IPv4/IPv6 routes, BGP neighbors, BGP advertised prefixes, OSPF neighbors) and **Tunnels** (IPsec). The header, summary grid and tab bar stay pinned while the selected tab scrolls inside the window; the dialog is widened from 900px to 1100px.
 - **Added: BGP/OSPF neighbor health.** Neighbor state is shown as a badge with an icon: BGP `Established` and OSPF `Full` are green, OSPF `2-Way` is amber, every other state is red, and unhealthy rows are tinted. Each neighbor table has a summary line (e.g. "3 of 4 Established · 1 down"), lists unhealthy neighbors first and has a **Problems only** filter. The Routing tab shows a warning count when any neighbor is not healthy.

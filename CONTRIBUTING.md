@@ -56,6 +56,10 @@ uv run ruff format --check app/ wsgi.py manage_users.py
 - [ ] README or docs updated if the change affects user-visible behaviour
 - [ ] Security considerations addressed (no credentials committed, no new attack surface introduced)
 
+CI also runs the shared security checks (CodeQL, a gitleaks secret scan and dependency
+review) from [.github/workflows/security-checks.yml](.github/workflows/security-checks.yml).
+They warn instead of failing for now; read their summary on your pull request.
+
 ## Adding a new page
 
 See the [Extending the Application section in README.md](README.md#extending-the-application)
