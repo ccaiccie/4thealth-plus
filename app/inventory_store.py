@@ -102,7 +102,11 @@ class _Conn:
             collector_store._lock.acquire()
         try:
             self.conn = collector_store._connect()
-            key = (str(collector_store._db_path()), self.schema_id)
+            # Key on the file this connection really opened: COLLECTOR_DB_PATH can
+            # change between _connect() and a second _db_path() read, which would
+            # mark the new file's schema as created when it never was.
+            opened = self.conn.execute("PRAGMA database_list").fetchone()[2]
+            key = (str(opened), self.schema_id)
             with _ready_lock:
                 needs_schema = key not in _ready
             if needs_schema:
