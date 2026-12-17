@@ -178,6 +178,14 @@ class Config:
         "AUDIT_SNAPSHOT_REVISION_CHECK_MINUTES", 60
     )
     AUDIT_SNAPSHOTS = _env_flag("AUDIT_SNAPSHOTS")
+    # Network Lookup cache: answer searches from stored interfaces (device snapshots)
+    # and routing tables (refreshed on their own short cycle) instead of querying every
+    # firewall. Needs AUDIT_SNAPSHOTS too; otherwise the lookup stays fully live.
+    NETWORK_LOOKUP_CACHE = _env_flag("NETWORK_LOOKUP_CACHE")
+    NETWORK_ROUTES_REFRESH_MINUTES = _env_int("NETWORK_ROUTES_REFRESH_MINUTES", 30)
+    NETWORK_ROUTES_MAX_AGE_MINUTES = _env_int("NETWORK_ROUTES_MAX_AGE_MINUTES", 90)
+    NETWORK_ROUTES_WORKERS = _env_int("NETWORK_ROUTES_WORKERS", 4)
+    NETWORK_ROUTES_MAX_ROUTES = _env_int("NETWORK_ROUTES_MAX_ROUTES", 50000)
     JOB_QUEUE = _env_flag("JOB_QUEUE")
     JOB_MAX_RUNNING = _env_int("JOB_MAX_RUNNING", 2)
     JOB_MAX_QUEUED_PER_USER = _env_int("JOB_MAX_QUEUED_PER_USER", 5)
