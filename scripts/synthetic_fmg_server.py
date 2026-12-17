@@ -38,7 +38,9 @@ def create_server_app(synth: SyntheticFMG) -> Flask:
         try:
             return jsonify(synth.post(body))
         except requests.ConnectionError as exc:
-            return jsonify({"error": str(exc)}), 502
+            # Log the detail locally; the HTTP answer stays generic.
+            print(f"synthetic FMG: upstream connection failed: {exc}", flush=True)
+            return jsonify({"error": "upstream connection failed"}), 502
 
     @flask_app.get("/_calls")
     def calls():

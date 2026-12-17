@@ -878,13 +878,10 @@
   <div class="rr-section-label" style="margin-top:1.5rem">Backup Settings</div>
   <form id="backupSettingsForm">
     <div class="form-row">
-      <label for="backupPassword">Backup Password</label>
-      <div style="display:flex;gap:0.5rem;align-items:center">
-        <input type="password" id="backupPassword" name="password" placeholder="Required — set before creating backups" style="flex:1">
-        <button type="button" class="btn btn-sm" id="backupPasswordToggle">Show</button>
-      </div>
-      <div id="backupPasswordHint" class="form-hint" style="color:var(--warning-color);display:none">
-        Store this password securely offline. If lost, all backups become permanently unrecoverable.
+      <label>Backup Password</label>
+      <div id="backupPasswordStatus" class="form-hint"></div>
+      <div class="form-hint">
+        Set <code>BACKUP_ZIP_PASSWORD</code> in <code>.env</code> and restart 4THealth+. Store it securely offline too: if it is lost, every backup is permanently unrecoverable.
       </div>
     </div>
     <div class="form-row">
@@ -934,8 +931,9 @@
       <input type="text" id="backupFtpUsername" name="username">
     </div>
     <div class="form-row">
-      <label for="backupFtpPassword">Password</label>
-      <input type="password" id="backupFtpPassword" name="ftp_password">
+      <label>Password</label>
+      <div id="backupFtpPasswordStatus" class="form-hint"></div>
+      <div class="form-hint">Set <code>BACKUP_REMOTE_PASSWORD</code> in <code>.env</code> and restart 4THealth+.</div>
     </div>
     <div class="form-row">
       <label for="backupFtpRemoteDir">Remote Directory</label>

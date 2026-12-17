@@ -98,7 +98,9 @@ def test_connection() -> dict:
             timeout=10,
         )
     except requests.RequestException as exc:
-        return {"ok": False, "error": str(exc)}
+        from app.errors import connection_error
+
+        return {"ok": False, "error": connection_error("log_usage", exc)}
     if resp.status_code == 200:
         return {"ok": True, "error": None}
     if resp.status_code == 401:

@@ -43,6 +43,7 @@ from app.app_logger import app_log
 from app.config import Config
 from app.decorators import check_adom_access, tab_required
 from app.device_review import _CHECKS_BY_KEY, CHECKS_META, run_checks
+from app.errors import ai_error, device_error, public_message
 from app.fmg_client import FMGError
 from app.fmg_helpers import format_fortios_version, make_client
 from app.hygiene import CHECKS as HYGIENE_CHECKS
@@ -279,7 +280,8 @@ def bulk_device_review_adom(
                 "audit_review_routes",
                 f"bulk_device_review_adom: check failed for {name}: {exc}",
             )
-            return {"device": name, "ip": ip, "rows": [], "error": str(exc)}
+            err = device_error("audit_review_routes", "Device check failed", exc)
+            return {"device": name, "ip": ip, "rows": [], "error": err}
 
     valid_devices = [d for d in all_devices if isinstance(d, dict) and d.get("name")]
     results = []
@@ -452,7 +454,7 @@ def dr_ai_summary():
             adom, check_summary, results, user=session.get("user")
         )
     except Exception as exc:
-        narrative_error = str(exc)
+        narrative_error = ai_error("audit_review", exc)
 
     return jsonify({"narrative": narrative, "narrative_error": narrative_error})
 
@@ -508,9 +510,9 @@ def log_usage_check():
     try:
         result = check_rule_log_usage(adom, pkg, policy_id, days)
     except LogHygieneError as exc:
-        return jsonify({"error": str(exc)}), 400
+        return jsonify({"error": public_message(exc)}), 400
     except LogUsageError as exc:
-        return jsonify({"error": str(exc)}), 502
+        return jsonify({"error": public_message(exc)}), 502
     except FMGError as exc:
         return upstream_api_error("audit_review", exc)
     except Exception as exc:

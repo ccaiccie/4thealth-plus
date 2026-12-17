@@ -1073,7 +1073,27 @@ backend changes.
 the `scp` PyPI package (`SCPClient`) over the same `paramiko` SSH transport
 as SFTP; default port 22, same field set as SFTP (host/port/username/
 password/remote dir) — no new form fields. The FTP-plaintext warning banner
-only shows for `protocol === 'ftp'`.
+only shows for `protocol === 'ftp'`. SFTP/SCP connect through `_ssh_client()`,
+which loads the system `known_hosts` plus `BACKUP_SSH_KNOWN_HOSTS` (default
+`ssh_known_hosts`) and uses `RejectPolicy`: never switch back to
+`AutoAddPolicy`/`WarningPolicy`.
+Backup passwords come only from `.env` (`BACKUP_ZIP_PASSWORD`,
+`BACKUP_REMOTE_PASSWORD`) via `backup_engine.load_config()` /
+`with_secrets()`; `save_config()` strips them and the config API never
+returns or accepts them. Values an older version left in
+`backup_config.json` are a read-only fallback until
+`scripts/migrate_backup_passwords.py` moves them. Never write a password
+back to that file.
+
+**Error messages in responses** (`app/errors.py`) — never put `str(exc)` or
+`f"...{exc}"` into a JSON response, page or stored record a user can read:
+CodeQL flags it (`py/stack-trace-exposure`) and it can leak paths, hosts or
+keys. Use `public_message(exc)` for errors this app raises on purpose
+(`ValueError`, `KeyError`, `RuntimeError` from config checks, `LLMError`,
+`FMGError`), `internal_error(component, "Fixed sentence", exc)` for anything
+unexpected (logs the detail, returns the sentence), `connection_error()` for
+SMTP/FTP/SFTP/HTTP connection tests (maps the failure type to a fixed message),
+`ai_error()` for AI narration and `device_error()` for one device in a bulk run.
 
 ## Scale foundations (1,000+ FortiGates)
 

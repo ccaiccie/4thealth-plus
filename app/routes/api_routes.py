@@ -13,6 +13,7 @@ from app.decorators import (
     login_required,
     tab_required,
 )
+from app.errors import device_error
 from app.fmg_client import PROXY_ENDPOINTS, FMGClient, FMGError
 from app.fmg_helpers import expand_ha_members
 from app.fmg_helpers import make_client as _make_client
@@ -967,7 +968,8 @@ def device_health_stream(adom: str, device_name: str):
             payload = _assemble_health(adom, device_name, dev_rec, vdoms_raw, raw, pkgs)
             yield f"event: done\ndata: {json.dumps(payload)}\n\n"
         except Exception as exc:
-            yield f"event: error\ndata: {json.dumps({'error': str(exc)})}\n\n"
+            err = device_error("api.device_health", "Could not load device health", exc)
+            yield f"event: error\ndata: {json.dumps({'error': err})}\n\n"
 
     return Response(
         generate(),

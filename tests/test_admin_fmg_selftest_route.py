@@ -74,4 +74,5 @@ def test_unreachable_fmg_returns_502_json_not_500(app):
     ):
         resp = c.post("/admin/api/fmg-selftest", headers={"X-CSRF-Token": "test-csrf"})
     assert resp.status_code == 502
-    assert "no host" in resp.get_json()["error"]
+    assert "Connection failed" in resp.get_json()["error"]
+    assert "no host" not in resp.get_json()["error"]

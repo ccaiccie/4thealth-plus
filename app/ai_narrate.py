@@ -55,4 +55,6 @@ def safe_narrate(
     try:
         return narrate_payload(system_prompt, payload, feature=feature, user=user), None
     except Exception as exc:
-        return None, str(exc)
+        from app.errors import ai_error
+
+        return None, ai_error(f"ai_narrate.{feature}", exc)

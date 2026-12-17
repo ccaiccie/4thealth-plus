@@ -115,5 +115,11 @@ def test_connection(to_address: str) -> dict:
             "<p>SMTP connection test from 4THealth+ — if you received this, SMTP is working.</p>",
         )
         return {"ok": True}
+    except RuntimeError as exc:  # raised here: SMTP not enabled / no host
+        from app.errors import public_message
+
+        return {"ok": False, "error": public_message(exc)}
     except Exception as exc:
-        return {"ok": False, "error": str(exc)}
+        from app.errors import connection_error
+
+        return {"ok": False, "error": connection_error("smtp", exc)}

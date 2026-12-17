@@ -32,6 +32,7 @@ from flask import Blueprint, jsonify, render_template, request, send_file, sessi
 import app.zone_db as zdb
 from app import registry
 from app.decorators import admin_required, tab_required
+from app.errors import public_message
 from app.security import internal_api_error
 
 bp = Blueprint("zone_policy", __name__)
@@ -287,7 +288,7 @@ def api_restore():
     try:
         new_db = json.loads(f.read())
     except (ValueError, UnicodeDecodeError) as exc:
-        return _err(f"Uploaded file is not valid JSON: {exc}")
+        return _err(f"Uploaded file is not valid JSON: {public_message(exc)}")
     if not isinstance(new_db, dict):
         return _err("Uploaded file must be a JSON object")
 
@@ -325,7 +326,7 @@ def api_zone_add():
         )
         return _ok(msg)
     except (ValueError, KeyError) as exc:
-        return _err(str(exc))
+        return _err(public_message(exc))
     except Exception as exc:
         return internal_api_error("zone_policy", exc)
 
@@ -342,7 +343,7 @@ def api_zone_remove():
         msg = zdb.zone_remove(db, name)
         return _ok(msg)
     except (KeyError, ValueError) as exc:
-        return _err(str(exc))
+        return _err(public_message(exc))
     except Exception as exc:
         return internal_api_error("zone_policy", exc)
 
@@ -361,7 +362,7 @@ def api_zone_modify():
         msg = zdb.zone_modify(db, name, field, value)
         return _ok(msg)
     except (KeyError, ValueError) as exc:
-        return _err(str(exc))
+        return _err(public_message(exc))
     except Exception as exc:
         return internal_api_error("zone_policy", exc)
 
@@ -380,7 +381,7 @@ def api_subnet_add():
         msg = zdb.subnet_add(db, zone, subnet, desc)
         return _ok(msg)
     except (KeyError, ValueError) as exc:
-        return _err(str(exc))
+        return _err(public_message(exc))
     except Exception as exc:
         return internal_api_error("zone_policy", exc)
 
@@ -398,7 +399,7 @@ def api_subnet_remove():
         msg = zdb.subnet_remove(db, zone, subnet)
         return _ok(msg)
     except (KeyError, ValueError) as exc:
-        return _err(str(exc))
+        return _err(public_message(exc))
     except Exception as exc:
         return internal_api_error("zone_policy", exc)
 
@@ -434,7 +435,7 @@ def api_policy_add():
         )
         return _ok(msg)
     except (ValueError, IndexError) as exc:
-        return _err(str(exc))
+        return _err(public_message(exc))
     except Exception as exc:
         return internal_api_error("zone_policy", exc)
 
@@ -452,7 +453,7 @@ def api_policy_remove():
         msg = zdb.policy_remove(db, idx)
         return _ok(msg)
     except (IndexError, ValueError) as exc:
-        return _err(str(exc))
+        return _err(public_message(exc))
     except Exception as exc:
         return internal_api_error("zone_policy", exc)
 
@@ -474,6 +475,6 @@ def api_policy_modify():
         msg = zdb.policy_modify(db, idx, field, value)
         return _ok(msg)
     except (IndexError, ValueError, KeyError) as exc:
-        return _err(str(exc))
+        return _err(public_message(exc))
     except Exception as exc:
         return internal_api_error("zone_policy", exc)

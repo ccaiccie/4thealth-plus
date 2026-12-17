@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime
 import json
+import os
 import socket
 import threading
 from pathlib import Path
@@ -52,29 +53,110 @@ _DEFAULT_CONFIG: dict = {
 
 
 # ── Config persistence ────────────────────────────────────────────────────────
+#
+# The two backup passwords are secrets, so they live in ``.env`` and never in
+# backup_config.json:
+#   BACKUP_ZIP_PASSWORD     encrypts the backup ZIP (AES-256)
+#   BACKUP_REMOTE_PASSWORD  signs in to the FTP/SFTP/SCP server
+# Older installs kept them in backup_config.json. Those values are still read
+# (so backups keep working after an upgrade) until
+# scripts/migrate_backup_passwords.py moves them to .env, but the app never
+# writes them to the file again.
+
+ZIP_PASSWORD_ENV = "BACKUP_ZIP_PASSWORD"
+REMOTE_PASSWORD_ENV = "BACKUP_REMOTE_PASSWORD"
 
 
-def load_config() -> dict:
+def _read_file() -> dict:
     if not _CONFIG_PATH.exists():
-        return dict(_DEFAULT_CONFIG)
+        return {}
     try:
         with open(_CONFIG_PATH) as f:
             data = json.load(f)
-        # Merge defaults so new keys appear on old configs
-        merged = dict(_DEFAULT_CONFIG)
-        merged.update(data)
-        # Deep-merge ftp sub-dict so partial on-disk values don't drop defaults
-        if "ftp" in data and isinstance(data.get("ftp"), dict):
-            merged["ftp"] = {**_DEFAULT_CONFIG["ftp"], **data["ftp"]}
-        return merged
+        return data if isinstance(data, dict) else {}
     except Exception:
-        return dict(_DEFAULT_CONFIG)
+        return {}
+
+
+def _legacy_secrets(data: dict) -> tuple[str, str]:
+    """Passwords an older version stored in backup_config.json, if any."""
+    ftp = data.get("ftp") if isinstance(data.get("ftp"), dict) else {}
+    return str(data.get("password") or ""), str(ftp.get("password") or "")
+
+
+def password_status() -> dict:
+    """Where each backup password comes from: ``env``, ``file`` (legacy) or ``missing``."""
+    zip_legacy, remote_legacy = _legacy_secrets(_read_file())
+
+    def _src(env_name: str, legacy: str) -> str:
+        if os.environ.get(env_name):
+            return "env"
+        return "file" if legacy else "missing"
+
+    return {
+        "zip": _src(ZIP_PASSWORD_ENV, zip_legacy),
+        "remote": _src(REMOTE_PASSWORD_ENV, remote_legacy),
+    }
+
+
+def _settings_only(cfg: dict) -> dict:
+    """*cfg* without either password, as stored in backup_config.json."""
+    out = {k: v for k, v in cfg.items() if k != "password"}
+    ftp = cfg.get("ftp")
+    if isinstance(ftp, dict):
+        out["ftp"] = {k: v for k, v in ftp.items() if k != "password"}
+    return out
+
+
+def load_settings() -> dict:
+    """Backup settings with defaults merged in and no passwords."""
+    data = _settings_only(_read_file())
+    merged = _settings_only(_DEFAULT_CONFIG)
+    merged.update(data)
+    # Deep-merge ftp sub-dict so partial on-disk values don't drop defaults
+    merged["ftp"] = {**_settings_only(_DEFAULT_CONFIG)["ftp"], **data.get("ftp", {})}
+    return merged
+
+
+def with_secrets(cfg: dict) -> dict:
+    """A copy of *cfg* with both passwords filled in for a run.
+
+    ``.env`` wins; a password an older version left in *cfg* (read from
+    backup_config.json) is the fallback.
+    """
+    zip_legacy, remote_legacy = _legacy_secrets(cfg)
+    out = dict(cfg)
+    out["password"] = os.environ.get(ZIP_PASSWORD_ENV) or zip_legacy
+    ftp = cfg.get("ftp") if isinstance(cfg.get("ftp"), dict) else {}
+    out["ftp"] = {
+        **ftp,
+        "password": os.environ.get(REMOTE_PASSWORD_ENV) or remote_legacy,
+    }
+    return out
+
+
+def load_config() -> dict:
+    """Settings plus the two passwords, for running a backup or a transfer."""
+    zip_legacy, remote_legacy = _legacy_secrets(_read_file())
+    cfg = load_settings()
+    cfg["password"] = zip_legacy
+    cfg["ftp"] = {**cfg["ftp"], "password": remote_legacy}
+    return with_secrets(cfg)
 
 
 def save_config(cfg: dict) -> None:
-    if not cfg.get("password"):
-        raise ValueError("Backup password must not be empty")
-    atomic_write_json(_CONFIG_PATH, cfg)
+    """Save the backup settings. Passwords are never written to the file.
+
+    Refused while a password still exists only in the file (not in .env),
+    because saving would drop it and stop backups or transfers.
+    """
+    status = password_status()
+    if "file" in status.values():
+        raise ValueError(
+            "Backup passwords are still in backup_config.json. Move them to .env "
+            "first: python scripts/migrate_backup_passwords.py, then restart."
+        )
+    atomic_write_json(_CONFIG_PATH, _settings_only(cfg))
 
 
 # ── Filename ──────────────────────────────────────────────────────────────────

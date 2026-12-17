@@ -118,7 +118,9 @@ _PORT_THEN_PROTOS = re.compile(
 
 def _split_protocols(text: str) -> list[str]:
     seen: list[str] = []
-    for part in re.split(r"\s*(?:,|and)\s*", text.strip()):
+    # Split on the bare separators and strip each part afterwards: wrapping
+    # the separator in \s* lets runs of spaces backtrack polynomially.
+    for part in re.split(r",|and", text):
         part = part.strip().lower()
         if part and part not in seen:
             seen.append(part)

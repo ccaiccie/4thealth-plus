@@ -137,7 +137,8 @@ def test_hygiene_fix_narration_failure_still_returns_fixes(client):
     data = resp.get_json()
     assert len(data["fixes"]) == 1
     assert data["narrative"] is None
-    assert "no provider configured" in data["narrative_error"]
+    assert "AI request failed" in data["narrative_error"]
+    assert "no provider configured" not in data["narrative_error"]
 
 
 def test_hygiene_fix_csv_with_scheduler_style_comment_preamble_parses(client):
