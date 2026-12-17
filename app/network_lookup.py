@@ -18,7 +18,7 @@ MAX_PER_DEVICE = 5
 MAX_MORE_SPECIFIC_TOTAL = 200
 
 # FortiOS monitor/router/ipv4 route ``type`` values for connected routes.
-# Unconfirmed against a real payload — adjust here if the device reports others.
+# Confirmed against a lab FortiWiFi-71G (FMG 7.6): connected routes are "connect".
 CONNECTED_ROUTE_TYPES = frozenset({"connect", "connected"})
 
 # Route egress interfaces / types that mean "discard", never reachability.
