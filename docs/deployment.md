@@ -303,6 +303,15 @@ sudo journalctl -u 4thealth -f
 > sudo journalctl -u 4thealth-collector -f
 > ```
 >
+> **Do not add `PrivateTmp=true` to either unit.** FortiManager allows only one
+> staged install-preview at a time, across all ADOMs, so every preview (a click in
+> Config-Delta, a scheduled Config-Delta job, Package Change Alerts) takes one lock
+> file in the system temp directory (`/tmp/4thealth-preview-<hash>.lock`, one per
+> FortiManager). The web and collector units serialise against each other only if
+> they see the same `/tmp`; with `PrivateTmp=true` each gets its own and the
+> previews collide again. Check `systemctl show -p PrivateTmp 4thealth 4thealth-collector`
+> (both should say `PrivateTmp=no`).
+>
 > **The `Environment=RUN_SCHEDULERS=inline` line above is required — do not
 > rely on `app/collector.py` to set it for you.** `app/collector.py` does
 > set `os.environ["RUN_SCHEDULERS"] = "inline"` at its own top, but that
