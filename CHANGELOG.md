@@ -4,6 +4,18 @@ All notable changes to 4THealth+ are documented in this file.
 
 ## [Unreleased]
 
+### Network Lookup (ported from web/4thealth) with a cache
+- **Added: Network Lookup** on the Rule Review page. Enter one IPv4 network (`x.x.x.x/x`) and see which firewall/VDOMs own it (an interface subnet matches), have a route to it, only cover it with a broader route, or have more-specific entries inside it. Firewalls that cannot be checked (offline, no data, query failed) are listed and counted, never reported as "no match". Ported from `web/4thealth` (`e5ab8b9`..`7542cd5`).
+- **Added: cached answers (`NETWORK_LOOKUP_CACHE`, needs `AUDIT_SNAPSHOTS`).** Searches read stored interfaces (device snapshots) and routing tables (new `device_routes` table, refreshed by the collector every `NETWORK_ROUTES_REFRESH_MINUTES`, default 30) instead of querying every firewall, about a second for 1,000 firewalls. The result says how old the data is; **Re-check live** (`live: true`) queries every firewall now and never writes the stores. With the flag off, or `AUDIT_SNAPSHOTS` off, the lookup is fully live as upstream. A routing table over `NETWORK_ROUTES_MAX_ROUTES` (50000) is stored cut off and reported as incomplete.
+- **Added:** `scripts/verify_network_routes_load.py` (store size and lookup speed, no FortiManager) and `scripts/probe_network_lookup_data.py` (read-only lab-FMG probe). The connected-route type (`connect`) is confirmed against a lab FortiWiFi; the blackhole markers are still unconfirmed.
+- **Changed:** a more-specific interface subnet is listed once instead of also as its connected route, and a search that only finds networks inside the query now says so instead of reading as "no match" while listing rows.
+- **Fixed (tests):** two order-dependent test failures. `inventory_store` now keys its schema-created memo on the file the connection actually opened (a leftover background thread could mark a new database as ready, giving "no such table"); the test suite resets the inventory counters per test and ignores a developer `.env` setting of `NETWORK_LOOKUP_CACHE`.
+
+### Config-Delta preview reliability (ported from web/4thealth)
+- **Fixed:** Config-Delta previews coming back empty ("No pending changes") or failing with `Install preview finish and status=ERROR`. FortiManager keeps only one staged install-preview at a time across ADOMs, so a click made during another preview or a running scheduled job made both lose their diff. The preview lock is now per FortiManager instead of per ADOM, so interactive previews, scheduled Config-Delta jobs and Package Change Alerts of any ADOM wait for each other (web and collector share it when no systemd unit sets `PrivateTmp`). Trade-off: previews in different ADOMs no longer run in parallel.
+- **Fixed:** the `install_preview SKIP` log line used level `WARNING`, which the app logger does not recognise, so it was always dropped; it is now `WARN`.
+- **Added:** `install_preview` log lines for paths that were silent: `NO_STAGE_TASK`, `PREVIEW_REJECTED`, `NO_PREVIEW_TASK`, `result_error`, `result_empty_message`, a per-entry `entry:` line and `task_failed` with the FMG task line detail.
+
 ### Shared security checks
 - **Added: shared security checks.** `.github/workflows/security-checks.yml` runs the Gatecrest Labs shared security workflow (kept in `gatecrest-labs/.github`) on every pull request, on pushes to `main` and `develop`, and every Monday: CodeQL for Python, JavaScript and the workflow files, a gitleaks secret scan, and dependency review on pull requests. The checks warn instead of failing for now, so they do not hold up a pull request.
 

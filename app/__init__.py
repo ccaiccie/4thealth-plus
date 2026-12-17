@@ -70,6 +70,13 @@ def start_all_schedulers(app: Flask) -> None:
 
         init_snapshot_scheduler(app)
 
+    # Network Lookup routing tables (NETWORK_LOOKUP_CACHE + AUDIT_SNAPSHOTS).
+    if not app.config.get("_ROUTE_CACHE_STARTED"):
+        app.config["_ROUTE_CACHE_STARTED"] = True
+        from app.route_cache import init_scheduler as init_route_scheduler
+
+        init_route_scheduler(app)
+
     # Job queue (JOB_QUEUE): runs queued Device Review / Hygiene jobs (collector only).
     if not app.config.get("_JOB_RUNNER_STARTED"):
         app.config["_JOB_RUNNER_STARTED"] = True

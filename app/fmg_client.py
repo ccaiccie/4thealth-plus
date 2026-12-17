@@ -127,7 +127,7 @@ def _env_int(name: str, default: int) -> int:
 # stage tasks have been seen taking ~110s when the FMG is busy, so raise this
 # (FMG_PREVIEW_TIMEOUT_SECS) in slow environments.
 PREVIEW_TIMEOUT_SECS = _env_int("FMG_PREVIEW_TIMEOUT_SECS", 120)
-# How long a preview waits for another preview in the same ADOM to finish.
+# How long a preview waits for another preview on the same FortiManager to finish.
 PREVIEW_LOCK_WAIT_SECS = _env_int("FMG_PREVIEW_LOCK_WAIT_SECS", 900)
 _PREVIEW_LOCK_DIR = tempfile.gettempdir()
 _thread_locks: dict[str, threading.Lock] = {}  # fallback when fcntl is unavailable
@@ -136,23 +136,26 @@ _thread_locks_guard = threading.Lock()
 
 @contextlib.contextmanager
 def _adom_preview_lock(base_url: str, adom: str, wait_secs: float | None = None):
-    """Serialise install-preview staging per (FortiManager, ADOM).
+    """Serialise install-preview staging per FortiManager (across all ADOMs).
 
-    FMG's staging context is ADOM-scoped: a second ``install/package`` replaces
-    the first one's context, and overlapping previews queue behind each other
-    on the FMG and can blow the task timeout. An OS file lock (``flock``) covers
-    both threads and the gunicorn worker processes of one container. It does
-    NOT cover other containers (e.g. the collector) — those are still
-    serialised only by FMG itself.
+    FMG keeps ONE staged install-preview at a time, and that holds across ADOMs: a
+    second ``install/package`` replaces the first one's context even in another
+    ADOM, so overlapping previews (an interactive click during a scheduled job)
+    lost their diffs or queued behind each other and blew the task timeout. An OS
+    file lock (``flock``) covers both threads and the gunicorn worker processes
+    that share a temp directory (web and collector too, on one host unless a
+    systemd unit sets ``PrivateTmp``). Separate containers do NOT share it and
+    are serialised only by FMG itself. *adom* is used only in the timeout message.
     """
     wait = PREVIEW_LOCK_WAIT_SECS if wait_secs is None else wait_secs
-    key = hashlib.sha256(f"{base_url}|{adom}".encode()).hexdigest()[:16]
+    key = hashlib.sha256(base_url.encode()).hexdigest()[:16]
     deadline = time.monotonic() + wait
 
     def _timeout() -> FMGError:
         return FMGError(
-            f"Timed out after {wait}s waiting for another install preview in ADOM "
-            f"'{adom}' to finish (FMG_PREVIEW_LOCK_WAIT_SECS)"
+            f"Timed out after {wait}s waiting for another install preview on this "
+            f"FortiManager to finish before previewing ADOM '{adom}' "
+            "(FMG_PREVIEW_LOCK_WAIT_SECS)"
         )
 
     if fcntl is None:  # pragma: no cover
@@ -839,6 +842,15 @@ class FMGClient:
                                     lines[0] if isinstance(lines[0], dict) else {},
                                 )
                                 detail = failed.get("detail", "")
+                            app_log(
+                                "WARN",
+                                "fmg_client",
+                                f"install_preview task_failed: task={taskid} "
+                                f"device={device} label={label} "
+                                f"lines={[ln for ln in lines if isinstance(ln, dict)]!r}"[
+                                    :1500
+                                ],
+                            )
                             # FMG reports num_err > 0 with "Copy to device done" on
                             # certain firmware combinations when the preview was
                             # successfully applied to the device — not a real failure.
@@ -876,10 +888,22 @@ class FMGClient:
                         "/securityconsole/preview/result",
                         {"adom": adom, "scope": pkg_scope, "preview_taskid": taskid},
                     )
-                except FMGError:
+                except FMGError as _res_err:
+                    app_log(
+                        "INFO",
+                        "fmg_client",
+                        f"install_preview result_error: adom={adom} "
+                        f"device={device} taskid={taskid} reason={_res_err}",
+                    )
                     continue
                 message = result_data.get("message", "")
                 if not message:
+                    app_log(
+                        "INFO",
+                        "fmg_client",
+                        f"install_preview result_empty_message: adom={adom} "
+                        f"device={device} taskid={taskid}",
+                    )
                     continue
                 try:
                     entries = json.loads(message)
@@ -906,6 +930,13 @@ class FMGClient:
                     if entry.get("name", "").lower() != device.lower():
                         continue
                     r = entry.get("result", "")
+                    app_log(
+                        "INFO",
+                        "fmg_client",
+                        f"install_preview entry: adom={adom} device={device} "
+                        f"taskid={taskid} result_len={len(r)} "
+                        f"head={r.strip()[:60]!r}",
+                    )
                     if r.strip() and r.strip() != "=== No preview result ===":
                         parts.append(r)
                 if parts:
@@ -953,7 +984,7 @@ class FMGClient:
                     except FMGError as _stage_err:
                         # RPC rejection — package may have no diff; skip it.
                         app_log(
-                            "WARNING",
+                            "WARN",
                             "fmg_client",
                             f"install_preview SKIP: adom={adom} device={device} "
                             f"pkg={pkg_name!r} scope_vdoms={pkg_vdom_list} "
@@ -962,6 +993,12 @@ class FMGClient:
                         continue
                     stage_taskid = stage_data.get("task")
                     if not stage_taskid:
+                        app_log(
+                            "WARN",
+                            "fmg_client",
+                            f"install_preview NO_STAGE_TASK: adom={adom} "
+                            f"device={device} pkg={pkg_name!r} stage_data={stage_data!r}",
+                        )
                         continue
                     _poll(stage_taskid, f"Stage:{pkg_name}")
 
@@ -978,10 +1015,22 @@ class FMGClient:
                                 "preview_taskid": stage_taskid,
                             },
                         )
-                    except FMGError:
+                    except FMGError as _prev_err:
+                        app_log(
+                            "WARN",
+                            "fmg_client",
+                            f"install_preview PREVIEW_REJECTED: adom={adom} "
+                            f"device={device} pkg={pkg_name!r} reason={_prev_err}",
+                        )
                         continue
                     preview_taskid = preview_data.get("task")
                     if not preview_taskid:
+                        app_log(
+                            "WARN",
+                            "fmg_client",
+                            f"install_preview NO_PREVIEW_TASK: adom={adom} "
+                            f"device={device} pkg={pkg_name!r} data={preview_data!r}",
+                        )
                         continue
                     _poll(preview_taskid, f"Preview:{pkg_name}")
 
@@ -1706,6 +1755,62 @@ class FMGClient:
             return []
         except Exception:
             return []
+
+    def _proxy_strict_list(
+        self, adom: str, device_name: str, resource: str, dedupe_by_name: bool = False
+    ) -> list:
+        """Proxy GET that raises FMGError on any RPC/HTTP/shape failure.
+
+        Returns a flat list of dicts; entries from a ``vdom=*`` envelope
+        (``[{vdom, results: [...]}]``) are tagged with their VDOM name.
+        """
+        r = self._proxy(adom, device_name, resource)
+        if r.get("rpc_code", 0) != 0:
+            raise FMGError(f"{device_name}: FMG proxy error (code {r['rpc_code']})")
+        if int(r.get("http_status", 200)) >= 400:
+            raise FMGError(f"{device_name}: device returned HTTP {r['http_status']}")
+        payload = r.get("payload")
+        if not isinstance(payload, list):
+            raise FMGError(f"{device_name}: unexpected payload from {resource}")
+        flat: list = []
+        seen: set = set()
+
+        def _add(entry: dict) -> None:
+            if dedupe_by_name:
+                key = (entry.get("name", ""), entry.get("vdom", "root"))
+                if key in seen:
+                    return
+                seen.add(key)
+            flat.append(entry)
+
+        for item in payload:
+            if not isinstance(item, dict):
+                continue
+            if isinstance(item.get("results"), list):
+                vdom = item.get("vdom", "root")
+                for entry in item["results"]:
+                    if isinstance(entry, dict):
+                        entry.setdefault("vdom", vdom)
+                        _add(entry)
+            else:
+                item.setdefault("vdom", "root")
+                _add(item)
+        return flat
+
+    def get_device_interfaces_strict(self, adom: str, device_name: str) -> list:
+        """All-VDOM CMDB interfaces (incl. secondaryip); raises FMGError on failure."""
+        return self._proxy_strict_list(
+            adom,
+            device_name,
+            "/api/v2/cmdb/system/interface?vdom=*",
+            dedupe_by_name=True,
+        )
+
+    def get_device_routes_strict(self, adom: str, device_name: str) -> list:
+        """All-VDOM IPv4 routing table, each route tagged with ``vdom``; raises FMGError."""
+        return self._proxy_strict_list(
+            adom, device_name, "/api/v2/monitor/router/ipv4?vdom=*"
+        )
 
     def get_device_ntp(self, adom: str, device_name: str) -> dict:
         """Return NTP configuration from the device via FMG proxy.

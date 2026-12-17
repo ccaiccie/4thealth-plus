@@ -22,15 +22,39 @@ def _isolate_tsuite_revocation_env(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _isolate_network_lookup_flag(monkeypatch):
+    """app/config.py runs load_dotenv() at import, so a developer .env with
+    NETWORK_LOOKUP_CACHE=true would send every Network Lookup test down the
+    cached path. Tests of the cache set the flag themselves."""
+    from app.config import Config
+
+    monkeypatch.setattr(Config, "NETWORK_LOOKUP_CACHE", False, raising=False)
+
+
+@pytest.fixture(autouse=True)
+def _reset_inventory_counters():
+    """inventory's hit/fallback counters are process-global; a test asserting
+    ``fallbacks == 0`` would otherwise inherit earlier tests' fallbacks."""
+    from app import inventory
+
+    inventory.reset_counters()
+
+
+@pytest.fixture(autouse=True)
 def _isolate_collector_db(tmp_path, monkeypatch):
     """FMG metrics flush to the shared collector store from FMGClient._post, so
     no test may touch the project-root collector_state.db."""
     monkeypatch.setenv("COLLECTOR_DB_PATH", str(tmp_path / "collector_state_test.db"))
     # Synchronous flushes: a background writer thread could outlive the test and
     # write after the per-test DB path is gone. Tests of async behavior opt in.
-    from app import fmg_metrics
+    from app import fmg_metrics, inventory_store
 
     monkeypatch.setattr(fmg_metrics, "_flush_async", False)
+    # The "schema created" memo is keyed by DB path and outlives the file when a
+    # test removes it or a stray background thread re-creates it empty, which
+    # then fails later tests with "no such table".
+    with inventory_store._ready_lock:
+        inventory_store._ready.clear()
 
 
 @pytest.fixture(autouse=True)
