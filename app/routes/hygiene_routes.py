@@ -1364,12 +1364,10 @@ def hygiene_network_lookup(adom: str):
     try:
         with make_client() as client:
             devices = inventory.devices(client, adom) or []
-        collect = (
-            network_lookup_data.collect_cached
-            if use_cache
-            else network_lookup_data.collect_live
-        )
-        collected = collect(adom, devices)
+        if use_cache:
+            collected = network_lookup_data.collect_cached(adom, devices, query)
+        else:
+            collected = network_lookup_data.collect_live(adom, devices)
     except FMGError as exc:
         return upstream_api_error("hygiene", exc)
     except Exception as exc:

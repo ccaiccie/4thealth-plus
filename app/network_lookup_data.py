@@ -115,9 +115,34 @@ def _usable(row: dict | None, limit: float) -> bool:
     )
 
 
-def collect_cached(adom: str, devices: list) -> Collected:
+def relevant_routes(routes: list[dict], query) -> list[dict]:
+    """Drop routes that cannot change the answer for *query*.
+
+    ``network_lookup.classify_device`` only reacts to a default route (``/0``) or a
+    route that equals, contains or lies inside the searched network, and ignores every
+    other prefix. Parsing every prefix of every firewall on every search dominated the
+    cached lookup, so the collector stores the parsed prefix (``_n``/``_l``) and this
+    keeps just the overlapping entries, by integer comparison. A route without a
+    stored prefix (older rows, unparseable) is kept and left to the engine.
+    """
+    qn, ql = int(query.network_address), query.prefixlen
+    kept = []
+    for route in routes:
+        n, length = route.get("_n"), route.get("_l")
+        if n is None or length is None:
+            kept.append(route)
+            continue
+        shared = min(length, ql)
+        if shared == 0 or (n >> (32 - shared)) == (qn >> (32 - shared)):
+            kept.append(route)
+    return kept
+
+
+def collect_cached(adom: str, devices: list, query=None) -> Collected:
     """Answer from the stores. Never calls FortiManager and never raises for a
-    store problem: affected devices are reported as unknown."""
+    store problem: affected devices are reported as unknown. With *query* given,
+    each routing table is reduced to the entries that can matter for it (the report
+    is identical to the unfiltered one)."""
     named = [d for d in devices if _name(d)]
     try:
         routes_by_device = route_store.get_adom(adom)
@@ -154,7 +179,11 @@ def collect_cached(adom: str, devices: list) -> Collected:
 
         route_row = routes_by_device.get(name)
         if _usable(route_row, route_limit):
-            result["routes"] = route_row["value"]
+            result["routes"] = (
+                relevant_routes(route_row["value"], query)
+                if query is not None
+                else route_row["value"]
+            )
             used.append(route_row["collected_at"])
             if route_row["truncated"]:
                 warnings.append(

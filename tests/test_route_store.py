@@ -12,7 +12,7 @@ def _route(prefix="10.0.0.0/8", vdom="root", **extra):
     return {"ip_mask": prefix, "vdom": vdom, "type": "static", **extra}
 
 
-def test_trim_route_keeps_only_fields_the_engine_reads():
+def test_trim_route_keeps_only_fields_the_engine_reads_plus_parsed_prefix():
     full = {
         "ip_mask": "10.0.0.0/8",
         "network": "10.0.0.0/8",
@@ -30,23 +30,17 @@ def test_trim_route_keeps_only_fields_the_engine_reads():
         "uptime": "3d",
         "as_path": "65000 65001",
     }
-    assert rs.trim_route(full) == {
-        k: full[k]
-        for k in (
-            "ip_mask",
-            "network",
-            "prefix",
-            "vdom",
-            "type",
-            "interface",
-            "dev",
-            "ifname",
-            "gateway",
-            "nexthop",
-            "distance",
-        )
+    got = rs.trim_route(full)
+    assert {k: v for k, v in got.items() if k not in ("_n", "_l")} == {
+        k: full[k] for k in rs.ROUTE_FIELDS
     }
-    assert rs.trim_route({"ip_mask": "1.0.0.0/8"}) == {"ip_mask": "1.0.0.0/8"}
+    assert got["_n"] == 10 << 24 and got["_l"] == 8
+    assert rs.trim_route({"ip_mask": "1.0.0.0/8"})["ip_mask"] == "1.0.0.0/8"
+
+
+def test_trim_route_omits_parsed_prefix_when_unparseable():
+    got = rs.trim_route({"ip_mask": "garbage", "type": "static"})
+    assert got == {"ip_mask": "garbage", "type": "static"}
 
 
 def test_round_trip_and_age():

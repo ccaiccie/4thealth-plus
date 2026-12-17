@@ -61,7 +61,9 @@ def test_refresh_stores_trimmed_routes_for_online_devices(monkeypatch):
     result = route_cache.refresh(client)
     assert result["devices"] == 2 and result["ok"] == 2 and result["failed"] == 0
     got = route_store.get_adom("A")
-    assert got["fw1"]["value"] == [_r()]  # uptime/metric dropped
+    assert got["fw1"]["value"] == [
+        route_store.trim_route(_r())
+    ]  # uptime/metric dropped
     assert got["fw2"]["value"] == []  # empty table is a real answer
 
 

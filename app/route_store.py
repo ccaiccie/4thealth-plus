@@ -67,8 +67,21 @@ def max_age_seconds() -> float:
 
 
 def trim_route(route: dict) -> dict:
-    """Keep only the fields the classifier reads."""
-    return {k: route[k] for k in ROUTE_FIELDS if k in route}
+    """Keep only the fields the classifier reads, plus the parsed prefix.
+
+    ``_n`` (network address as an int) and ``_l`` (prefix length) are parsed once
+    here, by the collector, so a search can skip every route that cannot match
+    without parsing each prefix again (see ``network_lookup_data.relevant_routes``).
+    They are absent when the prefix is unparseable.
+    """
+    from app import network_lookup
+
+    out = {k: route[k] for k in ROUTE_FIELDS if k in route}
+    net = network_lookup.parse_route_prefix(route)
+    if net is not None:
+        out["_n"] = int(net.network_address)
+        out["_l"] = net.prefixlen
+    return out
 
 
 def put_routes(

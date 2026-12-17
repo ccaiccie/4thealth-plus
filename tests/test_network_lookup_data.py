@@ -221,3 +221,72 @@ def test_cache_enabled_needs_both_flags(monkeypatch):
     monkeypatch.setattr(Config, "AUDIT_SNAPSHOTS", True)
     monkeypatch.setattr(Config, "NETWORK_LOOKUP_CACHE", False)
     assert nld.cache_enabled() is False
+
+
+# ── prefilter ─────────────────────────────────────────────────────────────────
+
+
+def _tr(prefix, **extra):
+    return route_store.trim_route(_route(prefix, **extra))
+
+
+def test_relevant_routes_keeps_only_what_can_matter():
+    q = network_lookup.parse_network("10.20.30.0/24")[0]
+    keep = [
+        _tr("10.20.30.0/24"),  # equal
+        _tr("10.20.0.0/16"),  # broader
+        _tr("10.0.0.0/8"),  # broader
+        _tr("10.20.30.128/25"),  # inside
+        _tr("10.20.30.9/32"),  # inside (host route is counted by the engine)
+        _tr("0.0.0.0/0"),  # default route is counted by the engine
+        _route("weird"),  # no stored prefix: left to the engine
+    ]
+    drop = [_tr("10.21.0.0/16"), _tr("192.168.0.0/16"), _tr("10.20.31.0/24")]
+    assert nld.relevant_routes(keep + drop, q) == keep
+
+
+@pytest.mark.parametrize(
+    "query",
+    ["10.20.30.0/24", "10.20.0.0/16", "10.0.0.0/8", "10.20.30.7/32", "172.16.0.0/12"],
+)
+def test_prefiltered_report_is_identical_to_unfiltered(query):
+    import random
+
+    rng = random.Random(7)
+    devices = []
+    for i in range(30):
+        name = f"fw{i}"
+        devices.append({"name": name})
+        routes = [_tr("0.0.0.0/0", type="static")] if i % 3 == 0 else []
+        for _ in range(200):
+            plen = rng.choice([8, 12, 16, 20, 24, 24, 24, 28, 32])
+            base = rng.choice([10, 10, 10, 172, 192]) << 24 | rng.getrandbits(24)
+            base &= ~((1 << (32 - plen)) - 1) & 0xFFFFFFFF
+            ip = ".".join(str((base >> s) & 255) for s in (24, 16, 8, 0))
+            routes.append(
+                _tr(
+                    f"{ip}/{plen}",
+                    type=rng.choice(["static", "bgp", "connect"]),
+                    interface=rng.choice(["port1", "port2", "null"]),
+                )
+            )
+        # make some of them match the query exactly / sit inside / contain it
+        qnet = network_lookup.parse_network(query)[0]
+        if i % 2 == 0:
+            routes.append(_tr(str(qnet)))
+        if i % 5 == 0:
+            routes.append(
+                _tr(str(qnet.supernet(prefixlen_diff=min(4, qnet.prefixlen))))
+            )
+        _store("A", name, [_iface(f"p{i}", f"10.{i}.0.1 255.255.0.0")], routes)
+    q = network_lookup.parse_network(query)[0]
+    full = network_lookup.build_report(q, *_unpack(nld.collect_cached("A", devices)))
+    cut = network_lookup.build_report(q, *_unpack(nld.collect_cached("A", devices, q)))
+    assert full["results"], (
+        "fixture must produce matches or the comparison proves nothing"
+    )
+    assert cut == full
+
+
+def _unpack(collected):
+    return collected.results, collected.warnings
