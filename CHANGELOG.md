@@ -4,6 +4,11 @@ All notable changes to 4THealth+ are documented in this file.
 
 ## [Unreleased]
 
+### Demo mode
+- **Added: demo mode (`DEMO_MODE=true`).** Runs the whole app on a built-in synthetic FortiManager (3 ADOMs, 24 FortiGates, policy packages and objects for the fictional Gatecrest Labs) with no `.env`, users or real FortiManager. Two sign-ins are seeded: `demo-admin` and `demo-viewer` (two ADOMs, five tabs), password `gatecrest-demo`. A banner shows on every page. See [docs/demo-mode.md](docs/demo-mode.md).
+- **Guard rails:** the FortiManager client refuses any host not ending in `.demo.invalid`; the demo FortiManager answers reads only and refuses `set`/`add`/`update`/`delete`/install calls; Admin, Zone Policy, backup/restore, 4tSuite and PSIRT writes return HTTP 403; email, FTP/SFTP copies, the 4tLog lookup, AI Assist, SNMP and RADIUS are off, and the schedulers that send mail or copy files are not started. Users, groups and settings come from `app/demo_data/`; anything the app writes goes to a git-ignored `.demo-data/` folder. Pinned by `tests/test_demo_mode.py`.
+- This is phase 0 of the Network Diagram tab plan, so the diagram can be shown in demo mode.
+
 ## [0.2.0] - 2026-12-17
 
 ### Network Lookup (ported from web/4thealth) with a cache

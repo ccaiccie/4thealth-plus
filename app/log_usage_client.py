@@ -36,6 +36,10 @@ def _require_config() -> dict:
 def get_rule_log_usage(
     adom: str, devices: list[str], policy_id: int, days: int
 ) -> dict:
+    from app.demo import enabled as demo_enabled
+
+    if demo_enabled():
+        raise LogUsageError("Demo mode: the 4tLog log-usage lookup is disabled.")
     cfg = _require_config()
     try:
         resp = requests.post(
@@ -77,6 +81,10 @@ def test_connection() -> dict:
     """Lightweight reachability/auth probe for the Admin 'Test Connection'
     button -- calls 4tlog's existing executive/summary endpoint rather than
     running a real log search."""
+    from app.demo import enabled as demo_enabled
+
+    if demo_enabled():
+        return {"ok": False, "error": "Demo mode: the 4tLog connection is disabled."}
     cfg = load_log_source_config()
     base_url = (cfg.get("base_url") or "").rstrip("/")
     token = cfg.get("token") or ""
