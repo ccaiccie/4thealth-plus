@@ -21,7 +21,7 @@ FortiManager has no single "total rule count" API. The job enumerates every ADOM
 
 ## Rule Review
 
-Four independent sections on a single page: **Policy Rules**, **Object Lookup**, **Interface Lookup**, and **NAT Lookup**. All analysis is read-only. (The **Hygiene Analysis** panel that used to live here moved to the [Audit Review](#audit-review) tab.)
+Independent sections on a single page: **Policy Rules**, **Object Lookup**, **Interface Lookup**, **NAT Lookup**, **Rule Lookup** and **Network Lookup**. All analysis is read-only. (The **Hygiene Analysis** panel that used to live here moved to the [Audit Review](#audit-review) tab.)
 
 ### Policy Rules
 
@@ -30,6 +30,12 @@ Four independent sections on a single page: **Policy Rules**, **Object Lookup**,
 3. Click any address group or service group triangle to expand its members inline.
 4. Page through rules using 10 / 25 / 50 / 100 per-page pagination.
 5. Export as **CSV**, **JSON**, or **PDF** — each export includes a filter context header.
+
+### Network Lookup
+
+Enter one exact IPv4 network (`10.20.30.0/24`) to find where it lives: **Directly attached (owner)** means a firewall interface subnet equals it, **Has route** means a firewall can reach it, **Broader route only** and **More specific inside** show partial coverage. A route proves reachability, not ownership, so only an interface subnet marks the owner. Firewalls that are offline, have no stored data, or could not be queried are listed as not fully checked — never treat them as "no match".
+
+Answers come from stored firewall data and say how old it is ("Cached data — collected 6 min ago"); click **Re-check live** to query every firewall now. Cached mode needs `NETWORK_LOOKUP_CACHE` (and `AUDIT_SNAPSHOTS`) — see [Deployment](deployment.md); without them every search is live and slower.
 
 ---
 

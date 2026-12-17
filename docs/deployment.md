@@ -303,6 +303,15 @@ sudo journalctl -u 4thealth -f
 > sudo journalctl -u 4thealth-collector -f
 > ```
 >
+> **Do not add `PrivateTmp=true` to either unit.** FortiManager allows only one
+> staged install-preview at a time, across all ADOMs, so every preview (a click in
+> Config-Delta, a scheduled Config-Delta job, Package Change Alerts) takes one lock
+> file in the system temp directory (`/tmp/4thealth-preview-<hash>.lock`, one per
+> FortiManager). The web and collector units serialise against each other only if
+> they see the same `/tmp`; with `PrivateTmp=true` each gets its own and the
+> previews collide again. Check `systemctl show -p PrivateTmp 4thealth 4thealth-collector`
+> (both should say `PrivateTmp=no`).
+>
 > **The `Environment=RUN_SCHEDULERS=inline` line above is required — do not
 > rely on `app/collector.py` to set it for you.** `app/collector.py` does
 > set `os.environ["RUN_SCHEDULERS"] = "inline"` at its own top, but that
@@ -354,6 +363,7 @@ These apply to **both** units (set them in `/opt/4thealth/.env`, which both read
 | `AUDIT_SNAPSHOT_MAX_AGE_HOURS` | window x 24 + 24 | A snapshot older than this is not served; that key is read live instead. |
 | `AUDIT_SNAPSHOT_WORKERS`, `AUDIT_SNAPSHOT_BATCH_MINUTES`, `AUDIT_SNAPSHOT_REVISION_CHECK_MINUTES` | 2, 10, 60 | Capture concurrency, batch cadence, and how often FortiManager's config revisions are checked to refresh changed devices early. |
 | `JOB_QUEUE` | off | Phase 6 layer. On: Device Review's **Run Review** and Hygiene Analysis's **Run Analysis** become server-side jobs the **collector** executes (web only enqueues and polls), so they survive a closed tab or reload (the page resumes the Device Review job), do not pin a web thread, and show progress and a Cancel button. Set it in the shared `.env`, restart **both** units. Rollback: set it off and restart (queued jobs are abandoned; the interactive endpoints are unchanged). |
+| `NETWORK_LOOKUP_CACHE` | off | Network Lookup (Rule Review) layer; **also needs `AUDIT_SNAPSHOTS` on**, otherwise the lookup stays fully live. On: searches read each firewall's interfaces from the device snapshots and its IPv4 routing table from the store the **collector** refreshes every `NETWORK_ROUTES_REFRESH_MINUTES` (30), with no per-firewall FortiManager call; results show how old the data is and a **Re-check live** button queries every firewall now. A firewall with no data, or data older than `NETWORK_ROUTES_MAX_AGE_MINUTES` (90), is reported as unknown or partial, never as "no match". `NETWORK_ROUTES_WORKERS` (4) is the refresh concurrency; a routing table over `NETWORK_ROUTES_MAX_ROUTES` (50000) is stored cut off and flagged. Costs one routing-table call per online firewall per refresh. Set it in the shared `.env`, restart **both** units. Rollback: set it off and restart. |
 | `JOB_MAX_RUNNING`, `JOB_MAX_QUEUED_PER_USER` | 2, 5 | Jobs the collector runs at once; queued jobs one user may hold (HTTP 429 beyond it). |
 | `JOB_MAX_RESULT_BYTES`, `JOB_RETENTION_DAYS` | 20 MB, 7 | A larger (compressed) result fails the job with a clear message; finished jobs and results are deleted after this many days. |
 
@@ -535,6 +545,17 @@ sudo -u 4thealth /opt/4thealth/.venv/bin/python scripts/verify_snapshot_load.py 
 ```
 
 It must end with `OK: no errors`; it needs no FortiManager and the proof database can be deleted afterwards. The first capture of a large fleet takes about a day (never-captured devices go first); until a device is captured its data is read live.
+
+#### Network Lookup cache: size and the one-time check
+
+Routing tables are stored compressed in the shared database, only the fields the lookup reads plus the parsed prefix. In a synthetic test (1,000 firewalls, 500 routes each) the routes took about 6 MB; real tables compress less well, so measure with the check below; a firewall carrying a full BGP table is cut off at `NETWORK_ROUTES_MAX_ROUTES` (about 0.5 MB stored) and shown as partial with a warning, so use **Re-check live** for those. A cached search over 1,000 firewalls took about a second in that test. Run the load check once on the production host as the app user, before turning the layer on:
+
+```
+sudo -u 4thealth /opt/4thealth/.venv/bin/python scripts/verify_network_routes_load.py \
+    --db /opt/4thealth/network-routes-proof.db
+```
+
+It needs no FortiManager; delete the proof database afterwards. `scripts/probe_network_lookup_data.py` is a read-only probe of a real FortiManager's routing payload (route types, sizes) for checking the connected/blackhole route markers.
 
 #### Job queue: behaviour to know (Phase 6)
 
