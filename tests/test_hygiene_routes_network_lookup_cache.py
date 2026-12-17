@@ -167,3 +167,20 @@ def test_bad_input_is_400_before_any_work(client):
 def test_device_list_failure_is_not_a_500_crash_in_cache_mode(client):
     resp = _post(client, Fake(FMGError("fmg down")), {"network": "10.20.30.0/24"})
     assert resp.status_code in (500, 502)
+
+
+def test_page_renders_network_lookup_section_with_every_js_id(client):
+    import re
+    from pathlib import Path
+
+    resp = client.get("/hygiene")
+    assert resp.status_code == 200
+    html = resp.get_data(as_text=True)
+    js = Path("app/static/js/network_lookup.js").read_text()
+    ids = set(re.findall(r"\$nw\('([A-Za-z]+)'\)", js))
+    assert {"nwAdom", "nwQuery", "nwLiveBtn", "nwSource", "nwTbody"} <= ids
+    missing = sorted(i for i in ids if f'id="{i}"' not in html)
+    assert not missing, missing
+    assert "js/network_lookup.js" in html
+    # ADOM picker is populated by hygiene.js
+    assert "'nwAdom'" in Path("app/static/js/hygiene.js").read_text()

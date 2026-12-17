@@ -445,11 +445,94 @@
 </div>
 
 <div id="nlError" class="alert alert-danger" style="display:none"></div>
+
+<!-- ── Network Lookup ────────────────────────────────────────────────────────── -->
+<div class="rr-section-label" style="margin-top:2rem">Network Lookup</div>
+<p class="text-muted" style="font-size:.85rem;margin:.25rem 0 .5rem">
+  Which firewall has this network on an interface (owner), has a route to it, or only a broader route?
+  Enter an exact network in x.x.x.x/x form. Answers come from stored firewall data and show how old it is;
+  use <em>Re-check live</em> when you need the current state.
+</p>
+<div class="hygiene-selectors">
+  <div class="hygiene-selector-row">
+    <label for="nwAdom">ADOM</label>
+    <select id="nwAdom" class="form-select">
+      <option value="">— select ADOM —</option>
+    </select>
+
+    <label for="nwQuery" style="white-space:nowrap">Network</label>
+    <input type="text" id="nwQuery" class="form-control" placeholder="10.20.30.0/24" style="max-width:260px" disabled />
+    <button class="btn btn-primary" id="nwSearchBtn" disabled>Search</button>
+    <span id="nwRunning" class="text-muted" style="display:none;font-style:italic">Searching…</span>
+  </div>
+
+  <div class="pv-progress-wrap" id="nwProgressWrap">
+    <div class="pv-progress-track"><div class="pv-progress-bar"></div></div>
+  </div>
+</div>
+
+<div id="nwResults" style="display:none;margin-top:1rem">
+  <div class="results-close-row">
+    <button class="btn btn-sm btn-ghost" id="nwCloseBtn" title="Close network lookup">&#10005; Close</button>
+  </div>
+  <div class="obj-lookup-result-header">
+    <span id="nwSummary" class="obj-lookup-summary"></span>
+    <div class="hygiene-export-row">
+      <button class="btn btn-sm" id="nwExportCsv">&#8659; CSV</button>
+      <button class="btn btn-sm" id="nwExportJson">&#8659; JSON</button>
+      <button class="btn btn-sm" id="nwExportPdf">&#8659; PDF</button>
+    </div>
+  </div>
+ <div id="nwSourceRow" class="text-muted" style="font-size:.82rem;margin:.35rem 0;display:flex;align-items:center;gap:.6rem;flex-wrap:wrap">
+    <span id="nwSource"></span>
+    <button class="btn btn-sm" id="nwLiveBtn" style="display:none" title="Query every firewall now instead of using stored data">&#8635; Re-check live</button>
+  </div>
+  <div id="nwWarnings" class="alert alert-warning" style="display:none;margin:.5rem 0"></div>
+  <div id="nwUnknown" class="alert alert-warning" style="display:none;margin:.5rem 0"></div>
+  <div id="nwCaps" class="text-muted" style="display:none;font-size:.82rem;margin:.5rem 0"></div>
+
+  <div class="route-controls" style="margin:.5rem 0 .5rem;flex-wrap:wrap;gap:.5rem">
+    <input type="text" id="nwFilter" class="form-control" placeholder="Filter results…" style="max-width:320px" />
+    <select id="nwPageSize" class="form-select-sm">
+      <option value="10">10</option>
+      <option value="25" selected>25</option>
+      <option value="50">50</option>
+      <option value="100">100</option>
+    </select>
+    <span class="text-muted" style="font-size:.8rem">per page</span>
+  </div>
+
+  <div class="table-wrapper">
+    <div class="table-controls">
+      <span id="nwCount"></span>
+    </div>
+    <table class="data-table" id="nwTable">
+      <thead>
+        <tr>
+          <th style="width:3.5rem">#</th>
+          <th>Device</th>
+          <th style="width:6rem">VDOM</th>
+          <th>Result</th>
+          <th>Prefix</th>
+          <th>Via / Interface</th>
+          <th>Gateway</th>
+          <th style="width:5rem">Distance</th>
+          <th style="width:5rem">Status</th>
+        </tr>
+      </thead>
+      <tbody id="nwTbody"></tbody>
+    </table>
+    <div class="pagination" id="nwPagination"></div>
+  </div>
+</div>
+
+<div id="nwError" class="alert alert-danger" style="display:none"></div>
 {% endblock %}
 
 {% block scripts %}
-<script src="{{ url_for('static', filename='js/hygiene.js') }}?v=17"></script>
+<script src="{{ url_for('static', filename='js/hygiene.js') }}?v=18"></script>
 <script src="{{ url_for('static', filename='js/rule_lookup.js') }}?v=3"></script>
+<script src="{{ url_for('static', filename='js/network_lookup.js') }}?v=1"></script>
 {% if policy_store_enabled %}
 <script>window._policyFreshness = [{adom: 'pvAdom', pkg: 'pvPackage', mount: 'pvFreshness'}];</script>
 <script src="{{ url_for('static', filename='js/policy_freshness.js') }}?v=1"></script>
