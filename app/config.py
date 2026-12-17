@@ -219,6 +219,12 @@ class Config:
     NETWORK_ROUTES_MAX_AGE_MINUTES = _env_int("NETWORK_ROUTES_MAX_AGE_MINUTES", 90)
     NETWORK_ROUTES_WORKERS = _env_int("NETWORK_ROUTES_WORKERS", 4)
     NETWORK_ROUTES_MAX_ROUTES = _env_int("NETWORK_ROUTES_MAX_ROUTES", 50000)
+    # Network Diagram: line printed under every diagram (and later on exports).
+    NETWORK_DIAGRAM_FOOTER = os.getenv(
+        "NETWORK_DIAGRAM_FOOTER",
+        "CONFIDENTIAL \u00b7 BCSI \u00b7 This diagram shows network addressing. "
+        "Handle under your CIP-011 information protection program.",
+    ).strip()
     JOB_QUEUE = _env_flag("JOB_QUEUE")
     JOB_MAX_RUNNING = _env_int("JOB_MAX_RUNNING", 2)
     JOB_MAX_QUEUED_PER_USER = _env_int("JOB_MAX_QUEUED_PER_USER", 5)

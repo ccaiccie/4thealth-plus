@@ -62,7 +62,9 @@ class CodexProvider(LLMProvider):
                 user=user,
                 error=str(exc),
             )
-            app_log("ERROR", "llm", f"OpenAI API call failed: {type(exc).__name__}: {exc}")
+            app_log(
+                "ERROR", "llm", f"OpenAI API call failed: {type(exc).__name__}: {exc}"
+            )
             raise LLMError(
                 f"OpenAI API call failed ({type(exc).__name__}). Details are in the server log."
             ) from exc

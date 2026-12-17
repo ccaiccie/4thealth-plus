@@ -41,6 +41,7 @@ Copy `.env.example` to `.env` and fill in your values. The file is gitignored â€
 | `SUMMARY_REFRESH_HOUR` | `1` | Hour (0â€“23, server local time) the nightly summary recalculation fires |
 | `SUMMARY_REFRESH_MINUTE` | `0` | Minute within that hour (default: 01:00) |
 | `MAP_CACHE_INTERVAL_HOURS` | `24` | How often to re-fetch device lat/lon from FortiManager |
+| `NETWORK_DIAGRAM_FOOTER` | BCSI / CIP-011 wording | Handling footer printed on every Network Diagram, on the page and inside the drawing. See [network-diagram.md](network-diagram.md) |
 | `VERSIONS_CACHE_INTERVAL_MIN` | `30` | How often (in minutes) the Device Versions cache is refreshed |
 | `BACKUP_ZIP_PASSWORD` | (none) | Password that encrypts in-app backup ZIPs (AES-256). Needed for **Run now** and scheduled backups. Not stored in `backup_config.json`. Restart after changing it. See [backup.md](backup.md#in-app-backup-passwords-live-in-env) |
 | `BACKUP_REMOTE_PASSWORD` | (none) | Password for the FTP/SFTP/SCP server that backups are sent to. Not stored in `backup_config.json`. Restart after changing it |

@@ -19,9 +19,13 @@ is the check :class:`app.fmg_client.FMGClient` uses before it plugs this in.
 
 from __future__ import annotations
 
+import copy
+import ipaddress
+import json
 import re
 import threading
 from collections import Counter
+from pathlib import Path
 
 from app.synthetic_fmg import SyntheticFMG, _err, _ok
 
@@ -32,6 +36,12 @@ _PROXY_URL = "/sys/proxy/json"
 # Proxy resources a demo may read: FortiOS REST GETs only.
 _PROXY_READ_PREFIXES = ("/api/v2/monitor/", "/api/v2/cmdb/", "/api/v2/log/")
 _GROUP_URL = re.compile(r"^/dvmdb/adom/([^/]+)/group$")
+# FortiManager device database reads used by the Network Diagram (config mode).
+_DEVICE_DB_URL = re.compile(
+    r"^/pm/config/device/([^/]+)/(?:global/system/interface"
+    r"|vdom/([^/]+)/(vpn/ipsec/phase1-interface|system/sdwan))$"
+)
+_DIAGRAM_SEED = Path(__file__).parent / "demo_data" / "network_diagram.json"
 # The three LAN ports SyntheticFMG gives every FortiGate (port1..port3).
 _PORTS = range(1, 4)
 
@@ -75,6 +85,17 @@ class DemoFMG(SyntheticFMG):
         )
         self.refused: Counter[str] = Counter()
         self._refused_lock = threading.Lock()
+        self._diagram: dict[str, dict] = {}
+        self._load_diagram_fleet()
+
+    def _load_diagram_fleet(self) -> None:
+        """Add the Network Diagram demo firewalls (``demo_data/network_diagram.json``)."""
+        seed = json.loads(_DIAGRAM_SEED.read_text(encoding="utf-8"))
+        adom = seed["adom"]
+        for entry in seed["devices"]:
+            record = entry["record"]
+            self._adoms.setdefault(adom, []).append(record)
+            self._diagram[record["name"]] = entry
 
     def post(self, body: dict, timeout: int | None = None) -> dict:
         if not _is_read(body):
@@ -92,13 +113,68 @@ class DemoFMG(SyntheticFMG):
         if str(body.get("method", "")).lower() == "get" and _GROUP_URL.match(url):
             # No device groups in the demo estate: an empty list, not an error.
             return _ok(body, url, [])
+        match = _DEVICE_DB_URL.match(url)
+        if str(body.get("method", "")).lower() == "get" and match:
+            data = self._device_db(*match.groups())
+            if data is None:
+                return _err(body, url, -3, "Object does not exist")
+            return _ok(body, url, copy.deepcopy(data))
         return super().post(body, timeout)
+
+    def _device(self, name: str) -> dict | None:
+        for devs in self._adoms.values():
+            for dev in devs:
+                if dev["name"] == name:
+                    return dev
+        return None
+
+    def _device_db(self, device: str, vdom: str | None, table: str | None):
+        """FMG device-database answers: the diagram fleet's config, port1..3 otherwise."""
+        dev = self._device(device)
+        if dev is None:
+            return None
+        vdoms = {v["name"] for v in dev["vdom"]}
+        if vdom is not None and vdom not in vdoms:
+            return None
+        entry = self._diagram.get(device)
+        if table is None:
+            if entry is not None:
+                return entry["interfaces"]
+            return [
+                {
+                    "name": f"port{k}",
+                    "type": "physical",
+                    "vdom": ["root"],
+                    "status": "up",
+                    "ip": [f"10.0.{k}.1", "255.255.255.0"],
+                    "allowaccess": ["ping", "https", "ssh"],
+                }
+                for k in _PORTS
+            ]
+        if table == "vpn/ipsec/phase1-interface":
+            return (entry or {}).get("ipsec", {}).get(vdom, [])
+        members = (entry or {}).get("sdwan", {}).get(vdom)
+        if not members:
+            return {"status": "disable", "members": []}
+        return {
+            "status": "enable",
+            "members": [
+                {"interface": [m["interface"]], "zone": [m["zone"]]} for m in members
+            ],
+        }
 
     # Extra FortiOS answers the demo pages read that SyntheticFMG leaves out.
     def _proxy_payload(self, adom: str, device: str, resource: str):
         path = resource.split("?")[0]
         all_vdoms = "vdom=*" in resource
         dev = next((d for d in self._adoms.get(adom, []) if d["name"] == device), None)
+        entry = self._diagram.get(device) if dev is not None else None
+        if entry is not None and path == "/api/v2/cmdb/system/interface":
+            return _per_vdom_entries(dev, all_vdoms, _cmdb_interfaces(entry))
+        if entry is not None and path == "/api/v2/monitor/system/interface":
+            return self._per_vdom(dev, all_vdoms, lambda v: _link_status(entry, v))
+        if entry is not None and path == "/api/v2/monitor/router/ipv4":
+            return self._per_vdom(dev, all_vdoms, lambda v: _connected_routes(entry, v))
         if dev is not None and path == "/api/v2/monitor/router/ipv4":
             return self._per_vdom(dev, all_vdoms, _demo_routes)
         if dev is not None and path == "/api/v2/monitor/system/interface":
@@ -165,6 +241,111 @@ def _demo_link_status(vdom: str) -> dict:
         }
         for k in _PORTS
     }
+
+
+def _vdom_of(iface: dict) -> str:
+    vdom = iface.get("vdom") or ["root"]
+    return vdom[0] if isinstance(vdom, list) else str(vdom)
+
+
+def _cmdb_interfaces(entry: dict) -> list[dict]:
+    """The diagram fleet's interfaces as the FortiOS REST API shows them."""
+    out = []
+    for iface in entry["interfaces"]:
+        row = {k: v for k, v in iface.items() if k not in ("vdom", "ip", "secondaryip")}
+        row["vdom"] = _vdom_of(iface)
+        row["ip"] = " ".join(iface.get("ip") or ["0.0.0.0", "0.0.0.0"])
+        if isinstance(row.get("interface"), list):
+            row["interface"] = row["interface"][0] if row["interface"] else ""
+        if isinstance(row.get("allowaccess"), list):
+            row["allowaccess"] = " ".join(row["allowaccess"])
+        if isinstance(row.get("member"), list):
+            row["member"] = [{"interface-name": m} for m in row["member"]]
+        row["secondaryip"] = [
+            {"id": s.get("id", n), "ip": " ".join(s.get("ip") or [])}
+            for n, s in enumerate(iface.get("secondaryip") or [], start=1)
+        ]
+        out.append(row)
+    return out
+
+
+def _per_vdom_entries(dev: dict, all_vdoms: bool, rows: list[dict]):
+    if not all_vdoms:
+        return [r for r in rows if r["vdom"] == "root"]
+    return [
+        {"vdom": v["name"], "results": [r for r in rows if r["vdom"] == v["name"]]}
+        for v in dev["vdom"]
+    ]
+
+
+def _addressed(entry: dict, vdom: str):
+    for iface in entry["interfaces"]:
+        if _vdom_of(iface) != vdom:
+            continue
+        ip = iface.get("ip") or []
+        if len(ip) == 2 and ip[0] != "0.0.0.0":
+            yield iface, ipaddress.IPv4Interface(f"{ip[0]}/{ip[1]}")
+
+
+def _link_status(entry: dict, vdom: str) -> dict:
+    out = {}
+    for iface in entry["interfaces"]:
+        if _vdom_of(iface) != vdom:
+            continue
+        ip = iface.get("ip") or ["0.0.0.0", "0.0.0.0"]
+        addr = ipaddress.IPv4Interface(f"{ip[0]}/{ip[1]}")
+        out[iface["name"]] = {
+            "id": iface["name"],
+            "name": iface["name"],
+            "alias": iface.get("alias", ""),
+            "ip": str(addr.ip),
+            "mask": addr.network.prefixlen,
+            "link": iface.get("status", "up") == "up",
+            "speed": 1000,
+            "duplex": 1,
+            "tx_packets": 0,
+            "rx_packets": 0,
+            "tx_bytes": 0,
+            "rx_bytes": 0,
+            "tx_errors": 0,
+            "rx_errors": 0,
+        }
+    return out
+
+
+def _connected_routes(entry: dict, vdom: str) -> list[dict]:
+    routes = []
+    wan = None
+    for iface, addr in _addressed(entry, vdom):
+        routes.append(
+            {
+                "ip_version": 4,
+                "type": "connect",
+                "ip_mask": str(addr.network),
+                "distance": 0,
+                "metric": 0,
+                "gateway": "0.0.0.0",
+                "interface": iface["name"],
+                "vdom": vdom,
+            }
+        )
+        if wan is None and iface.get("role") == "wan" and addr.network.prefixlen < 31:
+            wan = (iface["name"], addr)
+    if wan is not None:
+        name, addr = wan
+        routes.append(
+            {
+                "ip_version": 4,
+                "type": "static",
+                "ip_mask": "0.0.0.0/0",
+                "distance": 10,
+                "metric": 0,
+                "gateway": str(next(addr.network.hosts())),
+                "interface": name,
+                "vdom": vdom,
+            }
+        )
+    return routes
 
 
 _backend: DemoFMG | None = None

@@ -64,7 +64,9 @@ class ClaudeProvider(LLMProvider):
                 user=user,
                 error=str(exc),
             )
-            app_log("ERROR", "llm", f"Claude API call failed: {type(exc).__name__}: {exc}")
+            app_log(
+                "ERROR", "llm", f"Claude API call failed: {type(exc).__name__}: {exc}"
+            )
             raise LLMError(
                 f"Claude API call failed ({type(exc).__name__}). Details are in the server log."
             ) from exc

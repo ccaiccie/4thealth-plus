@@ -19,12 +19,17 @@ is unset, demo mode picks a random one at start-up (sessions end on restart).
   7.6, some with extra VDOMs or HA members, 4 policy packages per ADOM with 40
   rules each, and address, service and VIP objects. It comes from one fixed seed,
   so every restart shows the same estate.
+- **A diagram fleet:** three more firewalls in `Ent-1` with real-looking networks
+  for the Network Diagram tab (`app/demo_data/network_diagram.json`).
+  `FW-DAL-CORE` (HA pair, two VDOMs, an aggregate with VLANs) and `FW-MSP-EDGE`
+  share a `/30` and an IPsec tunnel; `FW-BRANCH-07` is out of sync and has no link
+  to the others, so it draws behind a cloud.
 - **Two accounts:**
 
   | User | Role | Sees |
   |---|---|---|
   | `demo-admin` | admin | Every tab and ADOM, Admin pages (read-only) |
-  | `demo-viewer` | viewer | Ent-1 and Ent-2; Dashboard, Firewalls, Versions, Map, Rule Hygiene |
+  | `demo-viewer` | viewer | Ent-1 and Ent-2; Dashboard, Firewalls, Versions, Map, Rule Hygiene, Network Diagram |
 
 - **Background jobs:** `RUN_SCHEDULERS` defaults to `inline` in demo mode, so the
   Dashboard, license and inventory caches fill on their own within a minute.
@@ -63,8 +68,8 @@ Demo mode is safe to run anywhere. These are enforced in code and pinned by
 The synthetic FortiGates give simple answers: three LAN ports (`port1` to
 `port3`, `10.0.1.0/24` to `10.0.3.0/24`) and a default route on every firewall, no
 IPsec tunnels, no BGP or OSPF neighbors and no device groups. Tabs that depend on
-richer data show little in demo mode. Richer per-device networks arrive with the
-Network Diagram tab.
+richer data show little in demo mode. The three diagram firewalls are the
+exception: they have aggregates, VLANs, SD-WAN members and IPsec tunnels.
 
 ## For contributors
 

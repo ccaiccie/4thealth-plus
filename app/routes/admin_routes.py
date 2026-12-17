@@ -536,7 +536,9 @@ def api_fmg_selftest():
         from app.fmg_client import FMGError
 
         if isinstance(exc, FMGError):  # app-written, e.g. "Authentication failed"
-            return jsonify({"error": f"Could not run self-test: {public_message(exc)}"}), 502
+            return jsonify(
+                {"error": f"Could not run self-test: {public_message(exc)}"}
+            ), 502
         return jsonify({"error": connection_error("fmg_selftest", exc)}), 502
     return jsonify(report)
 

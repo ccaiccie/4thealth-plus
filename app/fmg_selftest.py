@@ -188,6 +188,14 @@ _CHECKS = [
         None,
     ),
     (
+        "device_db_interfaces",
+        "Device interfaces (FMG device database)",
+        "Network Diagram (FMG config mode)",
+        ("device",),
+        lambda c, s: c.get_device_db_interfaces(s["device"]),
+        None,
+    ),
+    (
         "device_proxy",
         "Device reachable via FMG proxy",
         "Everything below that reads a live FortiGate (health, CIS checks, licenses)",

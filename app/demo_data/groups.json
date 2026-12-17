@@ -8,7 +8,8 @@
       "firewalls",
       "versions",
       "map_view",
-      "rule_hygiene"
+      "rule_hygiene",
+      "network_diagram"
     ],
     "adom_restrict": true,
     "allowed_adoms": [
