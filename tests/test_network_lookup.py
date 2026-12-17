@@ -275,3 +275,22 @@ def test_partial_device_not_counted_as_checked_and_rows_marked():
     assert rep["checked"] == 1 and rep["total_devices"] == 2
     assert "partial" in rep["results"][0]["note"].lower()
     assert "checked 1 of 2" in rep["summary"]
+
+
+def test_more_specific_interface_and_connected_route_shown_once():
+    res = nl.classify_device(
+        "fw1",
+        [_iface("p1", "10.1.1.1 255.255.255.0")],
+        [_route("10.1.1.0/24", rtype="connect", iface="p1", gw="0.0.0.0")],
+        N("10.1.0.0/16"),
+    )
+    inside = [r for r in res["rows"] if r["kind"] == "more_specific"]
+    assert [(r["prefix"], r["source"]) for r in inside] == [("10.1.1.0/24", "interface")]
+
+
+def test_summary_mentions_more_specific_when_no_exact_match():
+    rep = nl.build_report(
+        N("10.1.0.0/16"), [_dev("fw1", [_iface("p1", "10.1.1.1 255.255.255.0")])], []
+    )
+    assert "No firewall in this ADOM has this exact network" in rep["summary"]
+    assert "more specific networks inside it" in rep["summary"]

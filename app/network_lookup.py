@@ -248,7 +248,17 @@ def classify_device(
             rows.extend(b["routed"])
         elif b["broader"]:
             rows.append(b["broader"])
-        rows.extend(b["more_specific"])
+        # An interface subnet and its connected route are the same fact; show the interface.
+        iface_prefixes = {
+            m["prefix"]
+            for m in b["more_specific"]
+            if m["source"] in ("interface", "secondary")
+        }
+        rows.extend(
+            m
+            for m in b["more_specific"]
+            if not (m["source"] == "connected route" and m["prefix"] in iface_prefixes)
+        )
 
     has_reach = any(r["kind"] in ("attached", "routed", "broader") for r in rows)
     return {
@@ -308,7 +318,16 @@ def _summary(query, rows, owners, checked, total, unknown_count, partial_count) 
             )
             parts.append(f"longest-prefix route (/{best}) held by {shown}")
         else:
-            parts.append(f"{none_scope} this network on an interface or in a route")
+            inside = [r for r in rows if r["kind"] == "more_specific"]
+            if inside:
+                devs = {r["device"] for r in inside}
+                parts.append(
+                    f"{none_scope} this exact network on an interface or in a route, "
+                    f"but {_plural(len(devs), 'firewall')} "
+                    f"{'has' if len(devs) == 1 else 'have'} more specific networks inside it"
+                )
+            else:
+                parts.append(f"{none_scope} this network on an interface or in a route")
     tail = f"checked {checked} of {total} firewalls"
     if unknown_count:
         tail += f", {unknown_count} unknown"
