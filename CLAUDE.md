@@ -74,6 +74,17 @@ production environment.
 SNMPv3 privacy (AES) requires the `cryptography` package — without it, `pysnmp` fails silently
 with `Ciphering services not available` on every request needing `authPriv`.
 
+## Demo mode
+
+`DEMO_MODE=true python wsgi.py` runs on the in-process synthetic FortiManager
+(`app/demo_fmg.py`, a read-only `SyntheticFMG`) with seeds from `app/demo_data/`
+(sign in as `demo-admin` or `demo-viewer`, password `gatecrest-demo`). Guard rails live
+in `app/demo.py` and are pinned by `tests/test_demo_mode.py`: demo mode must never reach a
+real FortiManager, never send mail, files or AI requests out, and never write
+configuration. A new outbound client calls `demo.refuse_outbound()`; a new JSON/SQLite
+store goes in `_RUNTIME` (runtime writes land in git-ignored `.demo-data/`); a new admin
+write route outside `_BLOCKED_PREFIXES` gets added there. See `docs/demo-mode.md`.
+
 ## User management
 
 ```bash

@@ -255,6 +255,17 @@ uv run python wsgi.py
 # Browse to http://localhost:5000
 ```
 
+### Try it without a FortiManager (demo mode)
+
+```bash
+uv sync
+DEMO_MODE=true uv run python wsgi.py
+# Sign in as demo-admin or demo-viewer, password gatecrest-demo
+```
+
+Demo mode uses a built-in synthetic FortiManager, needs no `.env` or user files, and
+changes nothing. See [docs/demo-mode.md](docs/demo-mode.md).
+
 ### Optional: HTTPS locally
 
 ```bash
@@ -370,6 +381,7 @@ Ansible/
 | [docs/authentication.md](docs/authentication.md) | RBAC, AD/LDAP setup, RADIUS/FortiAuthenticator setup, AD migration guide |
 | [docs/hardening.md](docs/hardening.md) | File permissions, fail2ban, Nginx rate limiting, SELinux, master security checklist |
 | [docs/operations.md](docs/operations.md) | Monitoring, updates, backup, SSL renewal |
+| [docs/demo-mode.md](docs/demo-mode.md) | Demo mode: the synthetic FortiManager, demo sign-ins and its guarantees |
 | [container.md](container.md) | Docker and Docker Compose deployment |
 | [CHANGELOG.md](CHANGELOG.md) | Version history and release notes |
 

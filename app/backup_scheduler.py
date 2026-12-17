@@ -185,6 +185,9 @@ def get_job_status(job_id: str) -> dict:
 
 def transfer_file(ftp_cfg: dict, local_path: Path, filename: str) -> None:
     """Transfer local_path to the remote server.  Raises on any failure."""
+    from app.demo import refuse_outbound
+
+    refuse_outbound("FTP/SFTP backup transfer")
     protocol = ftp_cfg.get("protocol", "sftp")
     host = ftp_cfg["host"]
     port = int(ftp_cfg.get("port", 22))
@@ -229,6 +232,10 @@ def transfer_file(ftp_cfg: dict, local_path: Path, filename: str) -> None:
 
 def test_connection(ftp_cfg: dict) -> dict:
     """Probe the FTP/SFTP server.  Returns {success: bool, message: str}; never raises."""
+    from app.demo import enabled as demo_enabled
+
+    if demo_enabled():
+        return {"success": False, "message": "Demo mode: FTP/SFTP is disabled."}
     try:
         protocol = ftp_cfg.get("protocol", "sftp")
         host = ftp_cfg.get("host", "")

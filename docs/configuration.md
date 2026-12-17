@@ -9,6 +9,7 @@ Copy `.env.example` to `.env` and fill in your values. The file is gitignored â€
 | Variable | Default | Description |
 |---|---|---|
 | `SECRET_KEY` | *(required)* | Flask session signing key â€” generate with `manage_users.py secret` |
+| `DEMO_MODE` | `false` | Run on the built-in synthetic FortiManager with seeded demo users; ignores `FMG_*`, refuses writes, sends nothing out. See [demo-mode.md](demo-mode.md) |
 | `COOKIE_SECURE` | `auto` | `true` for HTTPS, `false` for HTTP, `auto` detects cert presence |
 | `PORT` | `5000` / `5443` | Listening port (auto-selects 5443 when cert files are present) |
 | `SSL_CERT` | `certs/cert.pem` | Path to TLS certificate |

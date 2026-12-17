@@ -9,6 +9,11 @@
   {% block head %}{% endblock %}
 </head>
 <body>
+{% if demo_mode %}
+<div class="demo-banner" role="status">
+  <strong>Demo mode</strong> &middot; a synthetic FortiManager for the fictional Gatecrest Labs. Nothing here is a real network, and changes are disabled.
+</div>
+{% endif %}
 {% if session.get('user') %}
 <header class="topbar">
   <div class="topbar-brand">
