@@ -88,6 +88,9 @@ def _connect(cfg: dict) -> smtplib.SMTP:
 def send_email(
     to: str, subject: str, body_html: str, attachments: list[dict] | None = None
 ) -> None:
+    from app.demo import refuse_outbound
+
+    refuse_outbound("email")
     cfg = load_smtp_config()
     if not cfg.get("enabled"):
         raise RuntimeError("SMTP not enabled — configure SMTP in Admin → Config-Diff")

@@ -11,7 +11,10 @@ import json
 
 def ai_enabled() -> bool:
     from app.app_settings import get_setting
+    from app.demo import enabled as demo_enabled
 
+    if demo_enabled():  # demo mode never sends data to an AI provider
+        return False
     return bool(get_setting("ai_assist_enabled", False))
 
 

@@ -546,6 +546,18 @@ class FMGClient:
         self._capture = threading.local()
         # Opt-in traffic capture for building test fixtures (see fmg_recorder).
         self._recorder = None
+        if Config.DEMO_MODE:
+            # Demo mode never leaves the process: answer from the synthetic,
+            # read-only FortiManager, and refuse any host that is not a demo host.
+            from app.demo_fmg import get_backend, is_demo_host
+
+            if not is_demo_host(host):
+                raise FMGError(
+                    f"Demo mode: refusing to contact {host!r}; demo mode only uses the "
+                    "built-in synthetic FortiManager (*.demo.invalid hosts)."
+                )
+            self._post = get_backend().post
+            return
         record_file = os.environ.get("FMG_RECORD_FILE")
         if record_file:
             from app.fmg_recorder import Recorder

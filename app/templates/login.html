@@ -6,6 +6,12 @@
   <div class="login-card">
     <h1 class="login-title">&#128274; 4THealth+</h1>
     <p class="login-subtitle">Network Operations Dashboard</p>
+    {% if demo_mode %}
+    <div class="login-demo-hint">
+      Demo sign-ins: <code>demo-admin</code> (admin) or <code>demo-viewer</code>
+      (two ADOMs, five tabs), password <code>gatecrest-demo</code>.
+    </div>
+    {% endif %}
     {% with messages = get_flashed_messages(with_categories=true) %}
       {% for cat, msg in messages %}
       <div class="alert alert-{{ cat }}">{{ msg }}</div>

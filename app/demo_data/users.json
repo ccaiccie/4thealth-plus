@@ -1,0 +1,10 @@
+{
+  "demo-admin": {
+    "password_hash": "$2b$12$CriS8uBYFryymIS3Nf2LSONd5RfURA8dhMXTUN4RYhajgEriqVSI.",
+    "role": "admin"
+  },
+  "demo-viewer": {
+    "password_hash": "$2b$12$/QFsLykjVD6u/psoAxM1buS1j5OAGmRSWvfvX2F5EMoVLRdwkXC1S",
+    "role": "viewer"
+  }
+}
