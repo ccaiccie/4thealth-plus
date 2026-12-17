@@ -10,6 +10,7 @@ from flask import Blueprint, jsonify, request, send_file
 
 from app import backup_engine, backup_scheduler
 from app.decorators import admin_required as _admin_required
+from app.errors import internal_error, public_message
 
 bp = Blueprint("backup", __name__)
 
@@ -67,7 +68,7 @@ def backup_put_config():
     try:
         backup_engine.save_config(cfg)
     except ValueError as exc:
-        return jsonify({"error": str(exc)}), 400
+        return jsonify({"error": public_message(exc)}), 400
 
     return jsonify({"ok": True})
 
@@ -89,7 +90,7 @@ def backup_run_now():
     try:
         path, filename = backup_engine.create_backup(cfg)
     except Exception as exc:
-        return jsonify({"error": str(exc)}), 500
+        return jsonify({"error": internal_error("backup", "Backup failed", exc)}), 500
 
     resp = send_file(
         path,
@@ -128,7 +129,7 @@ def backup_create_job():
     try:
         job = backup_scheduler.create_job(data)
     except (ValueError, KeyError) as exc:
-        return jsonify({"error": str(exc)}), 400
+        return jsonify({"error": public_message(exc)}), 400
     return jsonify(job), 201
 
 
@@ -139,9 +140,9 @@ def backup_update_job(job_id: str):
     try:
         job = backup_scheduler.update_job(job_id, data)
     except KeyError as exc:
-        return jsonify({"error": str(exc)}), 404
+        return jsonify({"error": public_message(exc)}), 404
     except ValueError as exc:
-        return jsonify({"error": str(exc)}), 400
+        return jsonify({"error": public_message(exc)}), 400
     return jsonify(job)
 
 
@@ -161,7 +162,7 @@ def backup_run_job(job_id: str):
     try:
         backup_scheduler.run_job_now(job_id)
     except KeyError as exc:
-        return jsonify({"error": str(exc)}), 404
+        return jsonify({"error": public_message(exc)}), 404
     return jsonify({"ok": True, "message": "Job queued"})
 
 
@@ -171,5 +172,5 @@ def backup_job_status(job_id: str):
     try:
         status = backup_scheduler.get_job_status(job_id)
     except KeyError as exc:
-        return jsonify({"error": str(exc)}), 404
+        return jsonify({"error": public_message(exc)}), 404
     return jsonify(status)

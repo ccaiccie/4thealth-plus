@@ -124,7 +124,7 @@ def test_ai_assist_narration_failure_still_returns_plan(client):
     data = resp.get_json()
     assert data["plan"]["ticket_id"] == "CHG1"
     assert data["narrative"] is None
-    assert data["narrative_error"] == "API down"
+    assert data["narrative_error"] == "The AI request failed. Details are in the server log."  # detail logged, not shown
 
 
 def test_ai_assist_planner_data_error_returns_502(client):

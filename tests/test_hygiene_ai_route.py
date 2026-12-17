@@ -79,4 +79,4 @@ def test_explain_failure_returns_200_with_error(client):
     assert resp.status_code == 200
     data = resp.get_json()
     assert data["narrative"] is None
-    assert data["narrative_error"] == "API down"
+    assert data["narrative_error"] == "The AI request failed. Details are in the server log."  # detail logged, not shown

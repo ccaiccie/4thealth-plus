@@ -100,3 +100,6 @@ graphify-out/
 data/
 *.db-wal
 *.db-shm
+
+# SSH host keys trusted for SFTP/SCP backup targets (site-specific)
+ssh_known_hosts

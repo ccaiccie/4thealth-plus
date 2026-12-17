@@ -1062,7 +1062,20 @@ backend changes.
 the `scp` PyPI package (`SCPClient`) over the same `paramiko` SSH transport
 as SFTP; default port 22, same field set as SFTP (host/port/username/
 password/remote dir) — no new form fields. The FTP-plaintext warning banner
-only shows for `protocol === 'ftp'`.
+only shows for `protocol === 'ftp'`. SFTP/SCP connect through `_ssh_client()`,
+which loads the system `known_hosts` plus `BACKUP_SSH_KNOWN_HOSTS` (default
+`ssh_known_hosts`) and uses `RejectPolicy`: never switch back to
+`AutoAddPolicy`/`WarningPolicy`.
+
+**Error messages in responses** (`app/errors.py`) — never put `str(exc)` or
+`f"...{exc}"` into a JSON response, page or stored record a user can read:
+CodeQL flags it (`py/stack-trace-exposure`) and it can leak paths, hosts or
+keys. Use `public_message(exc)` for errors this app raises on purpose
+(`ValueError`, `KeyError`, `RuntimeError` from config checks, `LLMError`,
+`FMGError`), `internal_error(component, "Fixed sentence", exc)` for anything
+unexpected (logs the detail, returns the sentence), `connection_error()` for
+SMTP/FTP/SFTP/HTTP connection tests (maps the failure type to a fixed message),
+`ai_error()` for AI narration and `device_error()` for one device in a bulk run.
 
 ## Scale foundations (1,000+ FortiGates)
 

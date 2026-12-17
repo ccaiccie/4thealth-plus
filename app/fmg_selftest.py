@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import time
 
+from app.errors import device_error
 from app.fmg_client import FMGError
 
 NO_PERMISSION = -11  # FMG status code: "No permission for the resource"
@@ -273,7 +274,15 @@ def _run_one(client, check, sample, unreachable=None) -> dict:
         code = getattr(exc, "code", None)
         status = "denied" if code == NO_PERMISSION else "error"
         return _entry(
-            check_id, label, feature, status, started, code=code, message=str(exc)
+            check_id,
+            label,
+            feature,
+            status,
+            started,
+            code=code,
+            # FMGError text (status code, URL) is the diagnostic; anything
+            # else is unexpected and only goes to the server log.
+            message=device_error("fmg_selftest", "Call failed", exc),
         )
     if degraded is not None and degraded_op and degraded_op in degraded:
         info = degraded[degraded_op]

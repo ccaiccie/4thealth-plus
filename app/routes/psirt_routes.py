@@ -51,6 +51,7 @@ from app import psirt_store
 from app.app_settings import get_setting
 from app.config import Config
 from app.decorators import check_adom_access, tab_required
+from app.errors import ai_error
 from app.fmg_client import FMGError
 from app.fmg_helpers import make_client
 from app.llm import get_provider
@@ -170,7 +171,7 @@ def psirt_extract():
     except ExtractionError as exc:
         return jsonify({"field": exc.field, "error": exc.detail}), 422
     except LLMError as exc:
-        return jsonify({"error": str(exc)}), 502
+        return jsonify({"error": ai_error("psirt", exc)}), 502
 
     return jsonify({"advisory": advisory.to_dict()})
 

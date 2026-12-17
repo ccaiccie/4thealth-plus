@@ -71,7 +71,8 @@ def test_llm_failure_returns_200_with_error(client):
         resp = _post(client, BODY)
     assert resp.status_code == 200
     d = resp.get_json()
-    assert d["narrative"] is None and "boom" in d["narrative_error"]
+    assert d["narrative"] is None and "AI request failed" in d["narrative_error"]
+    assert "boom" not in d["narrative_error"]
 
 
 def test_success(client):

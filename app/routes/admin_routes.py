@@ -87,6 +87,7 @@ from app.app_settings import set_setting
 from app.auth import list_users
 from app.decorators import admin_required as _admin_required
 from app.device_review import CHECKS_META as _DR_CHECKS_META
+from app.errors import ai_error, connection_error, internal_error, public_message
 from app.groups import create_group, delete_group, get_group, list_groups, update_group
 from app.naming_standards import (
     NamingValidationError,
@@ -139,7 +140,7 @@ def api_groups_create():
             name, members, ad_groups, allowed_tabs, adom_restrict, allowed_adoms
         )
     except ValueError as e:
-        return jsonify({"error": str(e)}), 400
+        return jsonify({"error": public_message(e)}), 400
     if not ok:
         return jsonify({"error": f"Group '{name}' already exists"}), 409
     app_log("INFO", "admin", "Group created", by=session["user"], group=name)
@@ -285,7 +286,7 @@ def api_logs_set_level():
     try:
         set_log_level(level)
     except ValueError as e:
-        return jsonify({"error": str(e)}), 400
+        return jsonify({"error": public_message(e)}), 400
     app_log("INFO", "admin", "Log level changed", by=session["user"], new_level=level)
     return jsonify({"current_level": get_log_level()})
 
@@ -353,7 +354,7 @@ def api_naming_standards_get():
     try:
         return jsonify({"naming": get_naming()})
     except PlannerDataError as exc:
-        return jsonify({"error": str(exc), "source": exc.source}), 502
+        return jsonify({"error": public_message(exc), "source": exc.source}), 502
 
 
 @bp.route("/api/naming-standards", methods=["PUT"])
@@ -400,7 +401,9 @@ def api_naming_standards_parse():
     try:
         parsed = yaml.safe_load(yaml_text)
     except (yaml.YAMLError, RecursionError) as exc:
-        return jsonify({"ok": False, "error": f"Invalid YAML: {exc}"}), 400
+        mark = getattr(exc, "problem_mark", None)
+        where = f" at line {mark.line + 1}, column {mark.column + 1}" if mark else ""
+        return jsonify({"ok": False, "error": f"Invalid YAML{where}."}), 400
     if not isinstance(parsed, dict):
         return jsonify({"ok": False, "error": "YAML must parse to a mapping"}), 400
     return jsonify({"ok": True, "naming": parsed})
@@ -494,7 +497,7 @@ def api_fmg_metrics():
         meta = collector_store.read_snapshot_meta("fmg_metrics:collector")
     except Exception as exc:  # unreadable store must not 500 the admin page
         meta = None
-        note = f"Could not read the collector's metrics: {exc}"
+        note = internal_error("admin", "Could not read the collector's metrics", exc)
     if meta is None:
         note = note or (
             "No collector metrics yet: the collector process has not published "
@@ -530,7 +533,11 @@ def api_fmg_selftest():
         with fmg_helpers.make_client() as client:
             report = fmg_selftest.run_selftest(client)
     except Exception as exc:  # unreachable host, bad auth, TLS, ...
-        return jsonify({"error": f"Could not run self-test: {exc}"}), 502
+        from app.fmg_client import FMGError
+
+        if isinstance(exc, FMGError):  # app-written, e.g. "Authentication failed"
+            return jsonify({"error": f"Could not run self-test: {public_message(exc)}"}), 502
+        return jsonify({"error": connection_error("fmg_selftest", exc)}), 502
     return jsonify(report)
 
 
@@ -578,7 +585,7 @@ def api_host_metrics_ai_summary():
     try:
         narrative = build_trend_narrative(trends, ai_usage, user=session.get("user"))
     except Exception as exc:
-        narrative_error = str(exc)
+        narrative_error = ai_error("admin.trends", exc)
 
     return jsonify(
         {"trends": trends, "narrative": narrative, "narrative_error": narrative_error}
@@ -702,7 +709,7 @@ def admin_cdiff_jobs_create():
     try:
         job = _sched.create_job(data)
     except (KeyError, ValueError) as exc:
-        return jsonify({"error": str(exc)}), 400
+        return jsonify({"error": public_message(exc)}), 400
     return jsonify(job), 201
 
 
@@ -713,9 +720,9 @@ def admin_cdiff_jobs_update(job_id: str):
     try:
         job = _sched.update_job(job_id, data)
     except KeyError as exc:
-        return jsonify({"error": str(exc)}), 404
+        return jsonify({"error": public_message(exc)}), 404
     except ValueError as exc:
-        return jsonify({"error": str(exc)}), 400
+        return jsonify({"error": public_message(exc)}), 400
     return jsonify(job)
 
 
@@ -725,7 +732,7 @@ def admin_cdiff_jobs_delete(job_id: str):
     try:
         _sched.delete_job(job_id)
     except KeyError as exc:
-        return jsonify({"error": str(exc)}), 404
+        return jsonify({"error": public_message(exc)}), 404
     return jsonify({"ok": True})
 
 
@@ -771,7 +778,7 @@ def admin_dr_jobs_create():
     try:
         job = _dr_sched.create_job(data)
     except (KeyError, ValueError) as exc:
-        return jsonify({"error": str(exc)}), 400
+        return jsonify({"error": public_message(exc)}), 400
     return jsonify(job), 201
 
 
@@ -782,9 +789,9 @@ def admin_dr_jobs_update(job_id: str):
     try:
         job = _dr_sched.update_job(job_id, data)
     except KeyError as exc:
-        return jsonify({"error": str(exc)}), 404
+        return jsonify({"error": public_message(exc)}), 404
     except ValueError as exc:
-        return jsonify({"error": str(exc)}), 400
+        return jsonify({"error": public_message(exc)}), 400
     return jsonify(job)
 
 
@@ -794,7 +801,7 @@ def admin_dr_jobs_delete(job_id: str):
     try:
         _dr_sched.delete_job(job_id)
     except KeyError as exc:
-        return jsonify({"error": str(exc)}), 404
+        return jsonify({"error": public_message(exc)}), 404
     return jsonify({"ok": True})
 
 
@@ -835,7 +842,7 @@ def admin_rh_jobs_create():
     try:
         job = _rh_sched.create_job(data)
     except (KeyError, ValueError) as exc:
-        return jsonify({"error": str(exc)}), 400
+        return jsonify({"error": public_message(exc)}), 400
     return jsonify(job), 201
 
 
@@ -846,9 +853,9 @@ def admin_rh_jobs_update(job_id: str):
     try:
         job = _rh_sched.update_job(job_id, data)
     except KeyError as exc:
-        return jsonify({"error": str(exc)}), 404
+        return jsonify({"error": public_message(exc)}), 404
     except ValueError as exc:
-        return jsonify({"error": str(exc)}), 400
+        return jsonify({"error": public_message(exc)}), 400
     return jsonify(job)
 
 
@@ -858,7 +865,7 @@ def admin_rh_jobs_delete(job_id: str):
     try:
         _rh_sched.delete_job(job_id)
     except KeyError as exc:
-        return jsonify({"error": str(exc)}), 404
+        return jsonify({"error": public_message(exc)}), 404
     return jsonify({"ok": True})
 
 
@@ -899,7 +906,7 @@ def admin_nat_jobs_create():
     try:
         job = _nat_sched.create_job(data)
     except (KeyError, ValueError) as exc:
-        return jsonify({"error": str(exc)}), 400
+        return jsonify({"error": public_message(exc)}), 400
     return jsonify(job), 201
 
 
@@ -910,9 +917,9 @@ def admin_nat_jobs_update(job_id: str):
     try:
         job = _nat_sched.update_job(job_id, data)
     except KeyError as exc:
-        return jsonify({"error": str(exc)}), 404
+        return jsonify({"error": public_message(exc)}), 404
     except ValueError as exc:
-        return jsonify({"error": str(exc)}), 400
+        return jsonify({"error": public_message(exc)}), 400
     return jsonify(job)
 
 
@@ -922,7 +929,7 @@ def admin_nat_jobs_delete(job_id: str):
     try:
         _nat_sched.delete_job(job_id)
     except KeyError as exc:
-        return jsonify({"error": str(exc)}), 404
+        return jsonify({"error": public_message(exc)}), 404
     return jsonify({"ok": True})
 
 
@@ -963,7 +970,7 @@ def admin_rp_jobs_create():
     try:
         job = _rp_sched.create_job(data)
     except (KeyError, ValueError) as exc:
-        return jsonify({"error": str(exc)}), 400
+        return jsonify({"error": public_message(exc)}), 400
     return jsonify(job), 201
 
 
@@ -974,9 +981,9 @@ def admin_rp_jobs_update(job_id: str):
     try:
         job = _rp_sched.update_job(job_id, data)
     except KeyError as exc:
-        return jsonify({"error": str(exc)}), 404
+        return jsonify({"error": public_message(exc)}), 404
     except ValueError as exc:
-        return jsonify({"error": str(exc)}), 400
+        return jsonify({"error": public_message(exc)}), 400
     return jsonify(job)
 
 
@@ -986,7 +993,7 @@ def admin_rp_jobs_delete(job_id: str):
     try:
         _rp_sched.delete_job(job_id)
     except KeyError as exc:
-        return jsonify({"error": str(exc)}), 404
+        return jsonify({"error": public_message(exc)}), 404
     return jsonify({"ok": True})
 
 
@@ -1027,7 +1034,7 @@ def admin_exec_briefing_put():
     try:
         cfg = _eb_sched.update_config(data)
     except ValueError as exc:
-        return jsonify({"error": str(exc)}), 400
+        return jsonify({"error": public_message(exc)}), 400
     return jsonify(cfg)
 
 
@@ -1040,8 +1047,10 @@ def admin_exec_briefing_generate():
     try:
         result = _eb_sched.generate_preview(user=session.get("user"))
     except Exception as exc:
-        app_log("ERROR", "executive_briefing", f"Preview failed: {exc}")
-        return jsonify({"error": f"Could not assemble executive summary: {exc}"}), 502
+        msg = internal_error(
+            "executive_briefing", "Could not assemble executive summary", exc
+        )
+        return jsonify({"error": msg}), 502
     return jsonify(result)
 
 
@@ -1070,7 +1079,7 @@ def admin_pca_rules_create():
     try:
         rule = _pca.create_rule(data)
     except (KeyError, ValueError) as exc:
-        return jsonify({"error": str(exc)}), 400
+        return jsonify({"error": public_message(exc)}), 400
     return jsonify(rule), 201
 
 
@@ -1081,9 +1090,9 @@ def admin_pca_rules_update(rule_id: str):
     try:
         rule = _pca.update_rule(rule_id, data)
     except KeyError as exc:
-        return jsonify({"error": str(exc)}), 404
+        return jsonify({"error": public_message(exc)}), 404
     except ValueError as exc:
-        return jsonify({"error": str(exc)}), 400
+        return jsonify({"error": public_message(exc)}), 400
     return jsonify(rule)
 
 
@@ -1093,7 +1102,7 @@ def admin_pca_rules_delete(rule_id: str):
     try:
         _pca.delete_rule(rule_id)
     except KeyError as exc:
-        return jsonify({"error": str(exc)}), 404
+        return jsonify({"error": public_message(exc)}), 404
     return jsonify({"ok": True})
 
 
@@ -1103,7 +1112,9 @@ def admin_pca_rules_test(rule_id: str):
     try:
         _pca.send_test_email(rule_id)
     except KeyError as exc:
-        return jsonify({"error": str(exc)}), 404
+        return jsonify({"error": public_message(exc)}), 404
+    except RuntimeError as exc:  # SMTP not enabled / not configured
+        return jsonify({"error": public_message(exc)}), 400
     except Exception as exc:
-        return jsonify({"error": str(exc)}), 400
+        return jsonify({"error": connection_error("package_alerts", exc)}), 400
     return jsonify({"ok": True})

@@ -35,6 +35,25 @@ All of these files are gitignored. None exist in the repository; you created the
 
 ---
 
+## In-app backups to SFTP or SCP: trusted host keys
+
+**Admin → Backup** can send the encrypted backup ZIP to a server over SFTP, SCP or FTP. For SFTP and SCP the app only connects to a server whose SSH host key it already trusts, so a backup (and the server password) is never sent to an impostor server. A missing or changed key fails the transfer and **Test connection** says which host to add.
+
+Trusted keys come from the system `known_hosts` of the account the app runs as and from the app's own file, `ssh_known_hosts` in the project root (or the path in `BACKUP_SSH_KNOWN_HOSTS`). To add a server:
+
+```bash
+# On the 4THealth+ host, as the service account
+ssh-keyscan -p 22 backup.example.com > /tmp/backup-key
+ssh-keygen -lf /tmp/backup-key          # compare with the fingerprint from the server's owner
+cat /tmp/backup-key >> /opt/4thealth/ssh_known_hosts
+```
+
+Check the fingerprint against the server itself (for example `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` run there) before you add it: `ssh-keyscan` alone does not prove you reached the right server. When a server's key changes on purpose, remove its old line and add the new one. Back up `ssh_known_hosts` with the rest of the runtime files.
+
+Before this check existed, SFTP/SCP transfers accepted any host key. After upgrading, add each existing SFTP/SCP target's key or its scheduled transfers will fail.
+
+---
+
 ## RHEL / Rocky / AlmaLinux / Ubuntu — Production Backup
 
 The app runs as the `4thealth` system user from `/opt/4thealth`.
