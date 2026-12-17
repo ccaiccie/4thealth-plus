@@ -17,8 +17,16 @@ from datetime import UTC, datetime
 
 from flask import Blueprint, jsonify, render_template, request, session
 
+from app import (
+    inventory,
+    network_lookup,
+    network_lookup_data,
+    policy_store,
+    registry,
+    rule_lookup,
+    rule_lookup_cache,
+)
 from app import policies as policy_facade
-from app import policy_store, registry, rule_lookup, rule_lookup_cache
 from app.config import Config
 from app.decorators import check_adom_access, tab_required
 from app.fmg_client import FMGError
@@ -1324,6 +1332,56 @@ def hygiene_interface_lookup(adom: str):
             "skipped_devices": skipped_devices,
         }
     )
+
+
+# ── API: network lookup ───────────────────────────────────────────────────────
+
+
+@bp.route("/api/hygiene/adoms/<adom>/network/lookup", methods=["POST"])
+@tab_required("rule_hygiene")
+def hygiene_network_lookup(adom: str):
+    """Report which firewalls in an ADOM own, route to, or cover an IPv4 network.
+
+    Body: ``{"network": "10.20.30.0/24", "live": false}``.
+
+    With ``NETWORK_LOOKUP_CACHE`` and ``AUDIT_SNAPSHOTS`` on, the answer comes from
+    the stored interfaces and routing tables (no FortiManager call) and says how old
+    they are; ``live: true`` (or either flag off) queries every firewall now. A
+    firewall whose data is missing, stale or unreadable is reported as unknown or
+    partial, never as "no match".
+    """
+    if err := check_adom_access(adom):
+        return err
+
+    data = request.get_json(silent=True) or {}
+    try:
+        query, warnings = network_lookup.parse_network(data.get("network"))
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+
+    use_cache = network_lookup_data.cache_enabled() and data.get("live") is not True
+
+    try:
+        with make_client() as client:
+            devices = inventory.devices(client, adom) or []
+        collect = (
+            network_lookup_data.collect_cached
+            if use_cache
+            else network_lookup_data.collect_live
+        )
+        collected = collect(adom, devices)
+    except FMGError as exc:
+        return upstream_api_error("hygiene", exc)
+    except Exception as exc:
+        return internal_api_error("hygiene", exc)
+
+    report = network_lookup.build_report(
+        query, collected.results, [*warnings, *collected.warnings]
+    )
+    report["source"] = "cache" if use_cache else "live"
+    report["data_as_of"] = collected.as_of
+    report["device_data_as_of"] = collected.device_as_of
+    return jsonify(report)
 
 
 # ── API: NAT lookup ───────────────────────────────────────────────────────────
