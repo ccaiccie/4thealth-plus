@@ -12,7 +12,7 @@ All of these files are gitignored. None exist in the repository; you created the
 
 | File | Contains | Critical? |
 |------|----------|-----------|
-| `.env` | `SECRET_KEY`, FortiManager credentials, SMTP settings, all env vars | Yes — without it the app won't start |
+| `.env` | `SECRET_KEY`, FortiManager credentials, SMTP settings, backup passwords, all env vars | Yes — without it the app won't start |
 | `users.json` | Local user accounts with bcrypt-hashed passwords | Yes — required for login |
 | `groups.json` | Group definitions, tab permissions, ADOM access lists | Yes — restores access control |
 | `certs/cert.pem` | TLS certificate | Yes (if self-signed or corp CA; skip if Let's Encrypt) |
@@ -32,6 +32,42 @@ All of these files are gitignored. None exist in the repository; you created the
 |------|----------|
 | `/etc/systemd/system/4thealth.service` | Systemd unit file |
 | `/etc/nginx/conf.d/4thealth.conf` | Nginx reverse proxy config |
+
+---
+
+## In-app backup passwords live in .env
+
+**Admin → Backup** uses two passwords, and both are read from `.env`:
+
+| Variable | Used for |
+|---|---|
+| `BACKUP_ZIP_PASSWORD` | Encrypts each backup ZIP (AES-256). **Run now** and scheduled backups stop with a message until it is set. Keep a copy offline: a backup can't be opened without it. |
+| `BACKUP_REMOTE_PASSWORD` | Signs in to the FTP, SFTP or SCP server that backups are sent to. |
+
+```bash
+# /opt/4thealth/.env
+BACKUP_ZIP_PASSWORD='your-zip-password'
+BACKUP_REMOTE_PASSWORD='your-server-password'
+```
+
+Restart 4THealth+ after you change `.env` (`sudo systemctl restart 4thealth`; for Docker, `docker compose up -d`). The Backup tab shows whether each one is set; it never shows or accepts the values. Use passwords without `'`, `\` or `${`: depending on how 4THealth+ is started (systemd, Docker or directly), `.env` can read those characters differently, and a ZIP password that is read differently can't open its backups.
+
+### Upgrading an install that already has backup passwords
+
+Older versions saved both passwords in `backup_config.json`. After upgrading, backups keep working with those saved values, but the Backup tab shows a warning and won't save settings until they are moved. Move them once:
+
+```bash
+cd /opt/4thealth
+sudo -u 4thealth .venv/bin/python scripts/migrate_backup_passwords.py --dry-run   # shows what it would do
+sudo -u 4thealth .venv/bin/python scripts/migrate_backup_passwords.py
+sudo systemctl restart 4thealth
+```
+
+Adjust the user and path to your install.
+
+The script adds `BACKUP_ZIP_PASSWORD` and `BACKUP_REMOTE_PASSWORD` to `.env` (keeping any value already there), then removes both from `backup_config.json`. It keeps no plain-text copy. If a password can't be stored in `.env` unchanged, it changes nothing and says which one; set a new password and add it by hand. You can also do the move by hand: add the two lines above, restart, then click **Save** on the Backup tab, which drops the old values from `backup_config.json`.
+
+**Docker:** the image doesn't include `scripts/`, and `backup_config.json` isn't mounted, so add the two lines to the `.env` next to `docker-compose.yml` by hand and run `docker compose up -d` (a plain `restart` doesn't re-read `.env`).
 
 ---
 

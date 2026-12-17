@@ -2399,7 +2399,10 @@ async function pollNATJobStatus(id, btn) {
     const resp = await fetch('/admin/api/backup/config');
     if (!resp.ok) return;
     const cfg = await resp.json();
-    document.getElementById('backupPassword').value = cfg.password || '';
+    showBackupPasswordStatus('backupPasswordStatus', (cfg.passwords || {}).zip,
+      (cfg.password_env || {}).zip || 'BACKUP_ZIP_PASSWORD');
+    showBackupPasswordStatus('backupFtpPasswordStatus', (cfg.passwords || {}).remote,
+      (cfg.password_env || {}).remote || 'BACKUP_REMOTE_PASSWORD');
     document.getElementById('backupDir').value = cfg.backup_dir || '/var/backups/4thealth';
     document.getElementById('backupExcludeTlsKey').checked = !!cfg.exclude_tls_key;
     const ftp = cfg.ftp || {};
@@ -2408,10 +2411,23 @@ async function pollNATJobStatus(id, btn) {
     document.getElementById('backupFtpHost').value = ftp.host || '';
     document.getElementById('backupFtpPort').value = ftp.port || 22;
     document.getElementById('backupFtpUsername').value = ftp.username || '';
-    document.getElementById('backupFtpPassword').value = ftp.password || '';
     document.getElementById('backupFtpRemoteDir').value = ftp.remote_dir || '/backups/4thealth';
     toggleFtpWarning();
   };
+
+  // Passwords live in .env; the page only shows where each one comes from.
+  function showBackupPasswordStatus(id, source, envName) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const text = {
+      env: '✓ Set in .env (' + envName + ')',
+      file: '⚠ Still stored in backup_config.json. Move it to .env: python scripts/migrate_backup_passwords.py',
+      missing: '✗ Not set. Add ' + envName + ' to .env',
+    };
+    el.textContent = text[source] || text.missing;
+    el.style.color = source === 'env' ? 'var(--success-color)'
+      : source === 'file' ? 'var(--warning-color)' : 'var(--danger-color)';
+  }
 
   function toggleFtpWarning() {
     const proto = document.getElementById('backupFtpProtocol').value;
@@ -2426,25 +2442,12 @@ async function pollNATJobStatus(id, btn) {
   document.getElementById('backupFtpProtocol')
     ?.addEventListener('change', toggleFtpWarning);
 
-  // Show/hide password toggle
-  document.getElementById('backupPasswordToggle')?.addEventListener('click', function () {
-    const pw = document.getElementById('backupPassword');
-    if (pw.type === 'password') {
-      pw.type = 'text';
-      this.textContent = 'Hide';
-    } else {
-      pw.type = 'password';
-      this.textContent = 'Show';
-    }
-  });
-
   // Settings form save
   document.getElementById('backupSettingsForm')?.addEventListener('submit', async function (e) {
     e.preventDefault();
     const existing = await (await fetch('/admin/api/backup/config')).json();
     const ftp = existing.ftp || {};
     const payload = {
-      password: document.getElementById('backupPassword').value,
       backup_dir: document.getElementById('backupDir').value,
       max_files: 20,
       exclude_tls_key: document.getElementById('backupExcludeTlsKey').checked,
@@ -2454,7 +2457,6 @@ async function pollNATJobStatus(id, btn) {
         host: document.getElementById('backupFtpHost').value,
         port: parseInt(document.getElementById('backupFtpPort').value) || 22,
         username: document.getElementById('backupFtpUsername').value,
-        password: document.getElementById('backupFtpPassword').value,
         remote_dir: document.getElementById('backupFtpRemoteDir').value,
       },
     };
@@ -2467,12 +2469,6 @@ async function pollNATJobStatus(id, btn) {
     if (resp.ok) {
       msg.textContent = '✓ Saved';
       msg.style.color = 'var(--success-color)';
-      // Show password hint on first save
-      const hint = document.getElementById('backupPasswordHint');
-      if (hint && payload.password && payload.password !== '••••••') {
-        hint.style.display = '';
-        setTimeout(() => { hint.style.display = 'none'; }, 15000);
-      }
     } else {
       const data = await resp.json();
       msg.textContent = data.error || 'Save failed';
@@ -2489,14 +2485,12 @@ async function pollNATJobStatus(id, btn) {
     const existing = await (await fetch('/admin/api/backup/config')).json();
     const payload = {
       ...existing,
-      password: existing.password,  // keep existing (masked) password
       ftp: {
         enabled: document.getElementById('backupFtpEnabled').checked,
         protocol: document.getElementById('backupFtpProtocol').value,
         host: document.getElementById('backupFtpHost').value,
         port: parseInt(document.getElementById('backupFtpPort').value) || 22,
         username: document.getElementById('backupFtpUsername').value,
-        password: document.getElementById('backupFtpPassword').value,
         remote_dir: document.getElementById('backupFtpRemoteDir').value,
       },
     };
@@ -2514,7 +2508,6 @@ async function pollNATJobStatus(id, btn) {
       host: document.getElementById('backupFtpHost').value,
       port: parseInt(document.getElementById('backupFtpPort').value) || 22,
       username: document.getElementById('backupFtpUsername').value,
-      password: document.getElementById('backupFtpPassword').value,
       remote_dir: document.getElementById('backupFtpRemoteDir').value,
     };
     const resultEl = document.getElementById('backupFtpTestResult');

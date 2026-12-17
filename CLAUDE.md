@@ -1066,6 +1066,13 @@ only shows for `protocol === 'ftp'`. SFTP/SCP connect through `_ssh_client()`,
 which loads the system `known_hosts` plus `BACKUP_SSH_KNOWN_HOSTS` (default
 `ssh_known_hosts`) and uses `RejectPolicy`: never switch back to
 `AutoAddPolicy`/`WarningPolicy`.
+Backup passwords come only from `.env` (`BACKUP_ZIP_PASSWORD`,
+`BACKUP_REMOTE_PASSWORD`) via `backup_engine.load_config()` /
+`with_secrets()`; `save_config()` strips them and the config API never
+returns or accepts them. Values an older version left in
+`backup_config.json` are a read-only fallback until
+`scripts/migrate_backup_passwords.py` moves them. Never write a password
+back to that file.
 
 **Error messages in responses** (`app/errors.py`) — never put `str(exc)` or
 `f"...{exc}"` into a JSON response, page or stored record a user can read:

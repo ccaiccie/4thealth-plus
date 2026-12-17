@@ -58,7 +58,7 @@ def _validate_job_fields(data: dict) -> None:
 def _load_cfg() -> dict:
     """Load the full backup_config.json, respecting _CONFIG_PATH (monkeypatchable)."""
     if not _CONFIG_PATH.exists():
-        return backup_engine.load_config()
+        return backup_engine.load_settings()
     try:
         with open(_CONFIG_PATH) as f:
             data = json.load(f)
@@ -71,7 +71,7 @@ def _load_cfg() -> dict:
             merged["ftp"] = {**_DEFAULT_CONFIG["ftp"], **data["ftp"]}
         return merged
     except Exception:
-        return backup_engine.load_config()
+        return backup_engine.load_settings()
 
 
 def _save_cfg(cfg: dict) -> None:
@@ -395,6 +395,8 @@ def _execute_job(job_id: str) -> None:
             f"Running scheduled backup job: {job.get('name')}",
         )
 
+        # Passwords come from .env (or, before migration, the file).
+        cfg = backup_engine.with_secrets(cfg)
         path, filename = backup_engine.create_backup(cfg)
 
         transferred: bool | None = None

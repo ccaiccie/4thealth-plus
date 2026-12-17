@@ -1,4 +1,5 @@
 """Tests for app/backup_engine.py"""
+import json
 import time
 
 import pytest
@@ -170,27 +171,28 @@ def test_load_config_returns_defaults_when_missing(tmp_path, monkeypatch):
     assert cfg["exclude_tls_key"] is False
 
 
-def test_save_config_rejects_empty_password(tmp_path, monkeypatch):
+def test_save_config_never_writes_passwords(tmp_path, monkeypatch):
     import app.backup_engine as engine
-    monkeypatch.setattr(engine, "_CONFIG_PATH", tmp_path / "backup_config.json")
+    path = tmp_path / "backup_config.json"
+    monkeypatch.setattr(engine, "_CONFIG_PATH", path)
+    monkeypatch.delenv("BACKUP_ZIP_PASSWORD", raising=False)
+    monkeypatch.delenv("BACKUP_REMOTE_PASSWORD", raising=False)
 
-    with pytest.raises(ValueError, match="password"):
-        engine.save_config({"password": "", "backup_dir": "/var/backups/4thealth"})
-
-
-def test_save_config_rejects_missing_password_key(tmp_path, monkeypatch):
-    import app.backup_engine as engine
-    monkeypatch.setattr(engine, "_CONFIG_PATH", tmp_path / "backup_config.json")
-
-    with pytest.raises(ValueError, match="password"):
-        engine.save_config({"backup_dir": "/var/backups/4thealth"})
+    engine.save_config({"password": "zip-secret", "backup_dir": "/var/backups/4thealth",
+                        "ftp": {"host": "h", "password": "ftp-secret"}})
+    on_disk = json.loads(path.read_text())
+    assert "password" not in on_disk
+    assert "password" not in on_disk["ftp"]
+    assert on_disk["ftp"]["host"] == "h"
 
 
 def test_save_config_roundtrip(tmp_path, monkeypatch):
     import app.backup_engine as engine
     monkeypatch.setattr(engine, "_CONFIG_PATH", tmp_path / "backup_config.json")
+    monkeypatch.setenv("BACKUP_ZIP_PASSWORD", "secret")
+    monkeypatch.delenv("BACKUP_REMOTE_PASSWORD", raising=False)
 
-    cfg = {"password": "secret", "backup_dir": "/var/backups/4thealth",
+    cfg = {"backup_dir": "/var/backups/4thealth",
            "max_files": 20, "exclude_tls_key": True, "ftp": {}, "jobs": []}
     engine.save_config(cfg)
     loaded = engine.load_config()

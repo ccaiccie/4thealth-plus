@@ -16,56 +16,54 @@ bp = Blueprint("backup", __name__)
 
 
 # ── Config ────────────────────────────────────────────────────────────────────
+#
+# Passwords are not part of this API: they live in .env (BACKUP_ZIP_PASSWORD,
+# BACKUP_REMOTE_PASSWORD). GET reports only where each one comes from.
 
-_MASK = "••••••"
+_ZIP_MISSING = (
+    "Backup password not set. Add BACKUP_ZIP_PASSWORD to .env and restart 4THealth+."
+)
 
 
 @bp.get("/admin/api/backup/config")
 @_admin_required
 def backup_get_config():
-    cfg = backup_engine.load_config()
-    masked = dict(cfg)
-    if masked.get("password"):
-        masked["password"] = _MASK
-    ftp = dict(masked.get("ftp", {}))
-    if ftp.get("password"):
-        ftp["password"] = _MASK
-    masked["ftp"] = ftp
+    cfg = backup_engine.load_settings()
     # jobs live separately in the scheduler — don't expose them here
-    masked.pop("jobs", None)
-    return jsonify(masked)
+    cfg.pop("jobs", None)
+    cfg["passwords"] = backup_engine.password_status()
+    cfg["password_env"] = {
+        "zip": backup_engine.ZIP_PASSWORD_ENV,
+        "remote": backup_engine.REMOTE_PASSWORD_ENV,
+    }
+    return jsonify(cfg)
 
 
 @bp.put("/admin/api/backup/config")
 @_admin_required
 def backup_put_config():
     data = request.get_json(force=True) or {}
-    existing = backup_engine.load_config()
-
-    # If the client echoed back the mask placeholder, keep the stored value
-    new_password = data.get("password", "")
-    if new_password == _MASK:
-        new_password = existing.get("password", "")
+    existing = backup_engine.load_settings()
 
     ftp_in = data.get("ftp", existing.get("ftp", {}))
-    ftp = dict(ftp_in)
-    if ftp.get("password") == _MASK:
-        ftp["password"] = existing.get("ftp", {}).get("password", "")
-
-    cfg = {
-        **existing,
-        "password": new_password,
-        "backup_dir": data.get(
-            "backup_dir", existing.get("backup_dir", "/var/backups/4thealth")
-        ),
-        "max_files": int(data.get("max_files", existing.get("max_files", 20))),
-        "exclude_tls_key": bool(
-            data.get("exclude_tls_key", existing.get("exclude_tls_key", False))
-        ),
-        "ftp": ftp,
+    ftp_in = ftp_in if isinstance(ftp_in, dict) else {}
+    ftp = {
+        **existing.get("ftp", {}),
+        **{k: v for k, v in ftp_in.items() if k != "password"},
     }
 
     try:
+        cfg = {
+            **existing,
+            "backup_dir": data.get(
+                "backup_dir", existing.get("backup_dir", "/var/backups/4thealth")
+            ),
+            "max_files": int(data.get("max_files", existing.get("max_files", 20))),
+            "exclude_tls_key": bool(
+                data.get("exclude_tls_key", existing.get("exclude_tls_key", False))
+            ),
+            "ftp": ftp,
+        }
         backup_engine.save_config(cfg)
     except ValueError as exc:
         return jsonify({"error": public_message(exc)}), 400
@@ -81,11 +79,7 @@ def backup_put_config():
 def backup_run_now():
     cfg = backup_engine.load_config()
     if not cfg.get("password"):
-        return jsonify(
-            {
-                "error": "Backup password not configured. Set it in Backup Settings first."
-            }
-        ), 400
+        return jsonify({"error": _ZIP_MISSING}), 400
 
     try:
         path, filename = backup_engine.create_backup(cfg)
@@ -108,7 +102,11 @@ def backup_run_now():
 @bp.post("/admin/api/backup/ftp/test")
 @_admin_required
 def backup_ftp_test():
-    ftp_cfg = request.get_json(force=True) or {}
+    ftp_in = request.get_json(force=True) or {}
+    ftp_in = ftp_in if isinstance(ftp_in, dict) else {}
+    # Test what is typed in the form, with the server password from .env.
+    ftp_cfg = {k: v for k, v in ftp_in.items() if k != "password"}
+    ftp_cfg["password"] = backup_engine.load_config()["ftp"].get("password", "")
     result = backup_scheduler.test_connection(ftp_cfg)
     return jsonify(result)
 

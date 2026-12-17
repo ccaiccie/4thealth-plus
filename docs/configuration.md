@@ -41,6 +41,8 @@ Copy `.env.example` to `.env` and fill in your values. The file is gitignored �
 | `SUMMARY_REFRESH_MINUTE` | `0` | Minute within that hour (default: 01:00) |
 | `MAP_CACHE_INTERVAL_HOURS` | `24` | How often to re-fetch device lat/lon from FortiManager |
 | `VERSIONS_CACHE_INTERVAL_MIN` | `30` | How often (in minutes) the Device Versions cache is refreshed |
+| `BACKUP_ZIP_PASSWORD` | (none) | Password that encrypts in-app backup ZIPs (AES-256). Needed for **Run now** and scheduled backups. Not stored in `backup_config.json`. Restart after changing it. See [backup.md](backup.md#in-app-backup-passwords-live-in-env) |
+| `BACKUP_REMOTE_PASSWORD` | (none) | Password for the FTP/SFTP/SCP server that backups are sent to. Not stored in `backup_config.json`. Restart after changing it |
 | `BACKUP_SSH_KNOWN_HOSTS` | `ssh_known_hosts` (project root) | OpenSSH `known_hosts` file of SFTP/SCP backup servers the app trusts, read along with the system `known_hosts`. A server whose key is missing or changed is refused. See [backup.md](backup.md#in-app-backups-to-sftp-or-scp-trusted-host-keys) |
 
 ### RADIUS Authentication (optional)
@@ -139,7 +141,7 @@ These files are gitignored and must be created from the bundled `*.example.*` te
 | `naming.yaml` | `naming.example.yaml` | Rule-naming standards used by Rule Validation's AI Assist — editable via **Admin → Naming Standards**, see `docs/naming-conventions.md` |
 | `review_requirements.yaml` | `review_requirements.example.yaml` | Approval/risk-review standards used by Rule Validation's AI Assist |
 | `protocol_severity.json` | `protocol_severity.example.json` | Optional overrides for Audit Review's protocol security classification |
-| `backup_config.json` | `backup_config.example.json` | Backup schedule and remote-transfer settings |
+| `backup_config.json` | `backup_config.example.json` | Backup schedule and remote-transfer settings (no passwords; those are `BACKUP_ZIP_PASSWORD` and `BACKUP_REMOTE_PASSWORD` in `.env`) |
 | `ssh_known_hosts` | `ssh-keyscan` output you have checked | Host keys of SFTP/SCP backup servers (path set by `BACKUP_SSH_KNOWN_HOSTS`) |
 | `ai_usage.db` | Created automatically | SQLite — AI Assist call/cost history |
 | `host_metrics.db` | Created automatically | SQLite — host CPU/mem/disk sample history |
