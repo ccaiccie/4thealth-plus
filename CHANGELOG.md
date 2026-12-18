@@ -4,6 +4,11 @@ All notable changes to 4THealth+ are documented in this file.
 
 ## [Unreleased]
 
+### AI Assist (efficiency)
+- **Added: identical AI requests are answered from a short-lived cache** (`AI_CACHE_SECONDS`, default 600, `0` = off; `AI_CACHE_MAX` entries, default 256). Clicking Explain twice on the same finding, or two people opening the same report, costs one call. The key covers the provider, model, system prompt and payload, so changed data is always a fresh call; only successful answers are kept; in memory only, per process.
+- **Added: optional cheaper model for short features** (`ANTHROPIC_FAST_MODEL`, for example `claude-haiku-5-5`). Used only for natural-language Rule Lookup input, Rule Hygiene Explain, Zone query Explain and the host-metrics summary; reports and change summaries always use `ANTHROPIC_MODEL`. Empty (default) changes nothing.
+- **Changed:** payloads sent to the model are compact JSON (no padding spaces), a little fewer input tokens per call. Haiku 5.5 is called with thinking off, Sonnet 5.5 with its lowest setting.
+
 ### AI Assist
 - **Changed:** the default Claude model is now **`claude-sonnet-5-5`** (was `claude-sonnet-4-5`, which Anthropic has retired). Applies when `ANTHROPIC_MODEL` is not set; a value in `.env` still wins, so update it there too. Sonnet 5.5 runs with `thinking: {"type": "between_tools"}` (narration needs no up-front thinking, and thinking would otherwise eat the 2048-token limit); other models are called exactly as before.
 - **Fixed:** AI Assist cost estimates: added Sonnet 5.5 ($2 / $10 per million tokens), Opus 5.5 and Haiku 5.5, and corrected the Opus 4.5 and Haiku 4.5 rates.

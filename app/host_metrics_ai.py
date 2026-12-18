@@ -90,7 +90,7 @@ def build_trend_narrative(
             "stable if nothing stands out. Never invent a number not "
             "present in the JSON."
         ),
-        user_prompt=json.dumps(payload, default=str),
+        user_prompt=json.dumps(payload, default=str, separators=(",", ":")),
         feature="host_metrics_ai_summary",
         user=user,
     )

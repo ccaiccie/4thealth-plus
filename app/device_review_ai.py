@@ -68,7 +68,7 @@ def build_narrative(
             "attention first, and why. Never invent a finding or change "
             "any count or value — only explain what is already there."
         ),
-        user_prompt=json.dumps(payload, default=str),
+        user_prompt=json.dumps(payload, default=str, separators=(",", ":")),
         feature="device_review_summary",
         user=user,
     )

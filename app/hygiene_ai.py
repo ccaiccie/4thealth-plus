@@ -33,7 +33,7 @@ def explain_finding(finding: dict, user: str | None = None) -> str:
     elif "rule_detail" in finding:
         payload["rule_detail"] = finding["rule_detail"]
 
-    payload_json = json.dumps(payload, default=str)
+    payload_json = json.dumps(payload, default=str, separators=(",", ":"))
     if len(payload_json) > 64_000:
         raise ValueError(
             "Finding payload too large to explain (exceeds 64,000 characters)"
