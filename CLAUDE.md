@@ -1069,7 +1069,7 @@ token's admin profile lacks access) / `error` / `skipped`, with the app feature 
 Use it after an FMG upgrade or token change. It never runs the install-preview chain (that stages a
 package on the FMG) and never writes. When the sample device is unreachable via FMG (`device_proxy`
 fails, e.g. FGFM tunnel down) the three live-device checks are `skipped`, not reported as passing.
-It only runs on an explicit button click, never on page load. Add a call to `_CHECKS` to cover it.
+It only runs on an explicit button click, never on page load. Add a call to `_CHECKS` to cover it. FMG 8.0 and later answer `/sys/resource/usage` and `/sys/audit-log` with -11 for *every* token (the paths do not exist there), so a `denied` on those is not a profile problem: `_GONE_IN_8_0` marks resource usage *skipped* on 8.0+ (7.4/7.6 and an unknown version still run it), and `get_performance()` falls back to `/cli/global/system/performance`. Keep every 8.0 workaround gated on the old call failing or on `client.version`, so 7.4/7.6 behave exactly as before.
 
 **Zone Policy sub-tab** — Validate and Edit Database (zone/subnet/policy
 rule CRUD against `policy_db.json`) moved here from the Zone Policy nav tab
