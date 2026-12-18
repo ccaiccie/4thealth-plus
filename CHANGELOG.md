@@ -4,6 +4,8 @@ All notable changes to 4THealth+ are documented in this file.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-18
+
 ### Network Diagram (fix)
 - **Fixed:** the **Export** menu showed open as soon as the page loaded, before anything was drawn and while the Export button was still greyed out. Its `display: flex` rule beat the `hidden` attribute; a `[hidden]` rule now keeps it closed, and the menu never opens while Export is disabled. It still closes on picking an option, clicking outside it, or Escape.
 
