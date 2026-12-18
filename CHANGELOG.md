@@ -6,6 +6,9 @@ All notable changes to 4THealth+ are documented in this file.
 
 ## [0.3.0] - 2026-12-17
 
+### Documentation
+- **Changed:** README now lists FortiManager **8.0.x** as tested (8.0.3 verified against a lab FortiManager) beside 7.4.x and 7.6.x, and shows an illustrative Network Diagram image (`docs/screenshots/network-diagram-example.svg`, fictional names and addresses). `docs/features.md` and `docs/network-diagram.md` gained the Network Diagram section and the same image.
+
 ### FortiManager 8.0 compatibility
 - **Fixed:** FMG CPU/memory (Infrastructure page, non-SNMP path) on FortiManager 8.0.3. `/sys/resource/performance` and `/sys/resource/usage` answer -11 even for a Super_User token; `get_performance()` now falls back to `/cli/global/system/performance` and the parsers read its shape. `/sys/audit-log` (Change Control) is still refused on 8.0.3 and has no replacement yet.
 

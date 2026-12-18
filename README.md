@@ -16,7 +16,7 @@ AI-assisted change analysis to the Rule Validation tab (see Roadmap below).
 
 ![Python](https://img.shields.io/badge/Python-3.11%2B-blue)
 ![License](https://img.shields.io/badge/License-MIT-green)
-![FortiManager](https://img.shields.io/badge/FortiManager-7.4.x%20%7C%207.6.x-red)
+![FortiManager](https://img.shields.io/badge/FortiManager-7.4.x%20%7C%207.6.x%20%7C%208.0.x-red)
 
 ---
 
@@ -107,6 +107,12 @@ AI-assisted change analysis to the Rule Validation tab (see Roadmap below).
 </tr>
 </table>
 
+**Network Diagram** — pick up to 12 firewalls in an ADOM and see ports, VLANs and VDOMs with addressing, shared-network and IPsec links, peers and a cloud where no link is found.
+
+<img src="docs/screenshots/network-diagram-example.svg" width="100%" alt="Illustrative Network Diagram with two firewalls joined by a /30 link and an IPsec tunnel">
+
+<sup>Illustrative example with fictional firewall names and addresses, not captured from a real network. See [docs/network-diagram.md](docs/network-diagram.md).</sup>
+
 ---
 
 ## Requirements & Compatibility
@@ -114,7 +120,7 @@ AI-assisted change analysis to the Rule Validation tab (see Roadmap below).
 | Requirement | Version |
 |---|---|
 | Python | 3.11 or later |
-| FortiManager | **7.4.x** or **7.6.x** (tested) |
+| FortiManager | **7.4.x**, **7.6.x** or **8.0.x** (tested; 8.0.3 verified against a lab FortiManager) |
 | Browser | Any modern browser (Chrome, Firefox, Edge, Safari) |
 | Docker (optional) | 20.10+ with Compose v2 |
 

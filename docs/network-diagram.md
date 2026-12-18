@@ -9,6 +9,10 @@ This is phase 1 of the design plan: the **FMG config** diagram. The **Live** lin
 state button and **Export** (HTML, PDF, print) are shown but switched off until
 later phases.
 
+![Illustrative Network Diagram](screenshots/network-diagram-example.svg)
+
+*Illustrative example with fictional names and addresses.*
+
 ## Using it
 
 1. Pick an ADOM. FortiManager's own `Forti*` ADOMs are left out, and you only see
