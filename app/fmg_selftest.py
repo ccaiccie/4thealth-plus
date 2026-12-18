@@ -251,6 +251,25 @@ _NEEDS_REACHABLE_DEVICE = {
 }
 
 
+# FMG 8.0 answers these paths with -11 "No permission" for every token (a
+# Super_User included): they no longer exist there, so reporting them as
+# "denied" sends people to widen a profile that is not the problem. Older
+# releases are unaffected and still run the real call.
+_GONE_IN_8_0 = {
+    "resource_usage": (
+        "Not used on FortiManager 8.0 and later: CPU/memory come from "
+        "/cli/global/system/performance (see Resource performance)."
+    ),
+}
+
+
+def _not_applicable(check, message) -> dict:
+    check_id, label, feature, *_ = check
+    return _entry(
+        check_id, label, feature, "skipped", time.monotonic(), message=message
+    )
+
+
 def _run_one(client, check, sample, unreachable=None) -> dict:
     check_id, label, feature, needs, call, degraded_op = check
     started = time.monotonic()
@@ -315,6 +334,9 @@ def run_selftest(client) -> dict:
     checks = []
     unreachable = None
     for check in _CHECKS:
+        if check[0] in _GONE_IN_8_0 and version is not None and version >= (8, 0):
+            checks.append(_not_applicable(check, _GONE_IN_8_0[check[0]]))
+            continue
         entry = _run_one(client, check, sample, unreachable)
         if check[0] == "device_proxy" and entry["status"] == "error":
             unreachable = entry["message"]
