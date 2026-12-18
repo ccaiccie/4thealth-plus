@@ -354,7 +354,9 @@
     renderWarnings();
     if (!graph) return;
     $("ndGenerated").textContent = graph.generated
-      ? `FortiManager config read ${new Date(graph.generated).toLocaleString()}`
+      ? `${graph.mode === "live" ? "Live state read" : "FortiManager config read"} ${new Date(
+          graph.generated
+        ).toLocaleString()}`
       : "";
     const L = layout(graph);
     state.bounds = { x: 0, y: 0, w: L.width, h: L.height };
