@@ -172,7 +172,32 @@ def test_demo_fmg_is_a_small_synthetic_fleet():
     fmg = demo_fmg.DemoFMG()
     assert isinstance(fmg, SyntheticFMG)
     devices = [d for adom in ("Ent-1", "Ent-2", "Ent-3") for d in fmg._adoms[adom]]
-    assert len(devices) == 24
+    # 24 synthetic firewalls plus the 3-firewall Network Diagram fleet in Ent-1.
+    assert len(devices) == 27
+    assert {"FW-DAL-CORE", "FW-MSP-EDGE", "FW-BRANCH-07"} <= {
+        d["name"] for d in fmg._adoms["Ent-1"]
+    }
+
+
+def test_demo_fmg_answers_device_database_reads():
+    fmg = demo_fmg.DemoFMG()
+    resp = fmg.post(
+        _rpc("get", "/pm/config/device/FW-DAL-CORE/global/system/interface")
+    )
+    assert resp["result"][0]["status"]["code"] == 0
+    names = {i["name"] for i in resp["result"][0]["data"]}
+    assert {"wan1", "lan-agg", "vlan110", "ot-link0", "port8"} <= names
+    p1 = fmg.post(
+        _rpc(
+            "get",
+            "/pm/config/device/FW-DAL-CORE/vdom/root/vpn/ipsec/phase1-interface",
+        )
+    )
+    assert {t["name"] for t in p1["result"][0]["data"]} == {"to-msp", "remote-users"}
+    # A synthetic firewall still answers, with its three LAN ports.
+    other = fmg._adoms["Ent-1"][0]["name"]
+    resp = fmg.post(_rpc("get", f"/pm/config/device/{other}/global/system/interface"))
+    assert len(resp["result"][0]["data"]) == 3
 
 
 # ── Seeds ────────────────────────────────────────────────────────────────────
@@ -301,8 +326,45 @@ def test_demo_admin_sees_the_synthetic_estate(demo_app):
         "Ent-2",
         "Ent-3",
     ]
-    assert len(client.get("/api/adoms/Ent-1/devices").get_json()) == 8
+    assert len(client.get("/api/adoms/Ent-1/devices").get_json()) == 11
     assert client.get("/").status_code == 200
+
+
+def test_demo_network_diagram_draws_the_diagram_fleet(demo_app):
+    client = demo_app.test_client()
+    token = _sign_in(client)
+    assert client.get("/network-diagram").status_code == 200
+    resp = client.post(
+        "/api/diagram/adoms/Ent-1/build",
+        json={"devices": ["FW-DAL-CORE", "FW-BRANCH-07"], "mode": "config"},
+        headers={"X-CSRF-Token": token},
+    )
+    assert resp.status_code == 200
+    graph = resp.get_json()
+    by_id = {f["id"]: f for f in graph["firewalls"]}
+    # FW-MSP-EDGE is pulled in as a peer of FW-DAL-CORE.
+    assert by_id["FW-MSP-EDGE"]["peer"] is True
+    assert by_id["FW-BRANCH-07"]["in_sync"] is False
+    kinds = {(link["kind"], link.get("network", "")) for link in graph["links"]}
+    assert ("subnet", "192.0.2.0/30") in kinds
+    assert any(
+        link["kind"] == "ipsec" and "to-msp" in link["name"] for link in graph["links"]
+    )
+    assert any(stub.get("dialup") for stub in graph["stubs"])
+    # FW-BRANCH-07 shares nothing with the others, so a cloud sits between them.
+    assert graph["clouds"]
+
+
+def test_demo_viewer_has_the_network_diagram_tab(demo_app):
+    client = demo_app.test_client()
+    token = _sign_in(client, "demo-viewer")
+    assert client.get("/network-diagram").status_code == 200
+    resp = client.post(
+        "/api/diagram/adoms/Ent-1/build",
+        json={"devices": ["FW-MSP-EDGE"]},
+        headers={"X-CSRF-Token": token},
+    )
+    assert resp.status_code == 200
 
 
 def test_demo_viewer_is_limited_to_two_adoms(demo_app):

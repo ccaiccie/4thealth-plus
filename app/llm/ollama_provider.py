@@ -59,7 +59,9 @@ class OllamaProvider(LLMProvider):
                 user=user,
                 error=str(exc),
             )
-            app_log("ERROR", "llm", f"Ollama API call failed: {type(exc).__name__}: {exc}")
+            app_log(
+                "ERROR", "llm", f"Ollama API call failed: {type(exc).__name__}: {exc}"
+            )
             raise LLMError(
                 f"Ollama API call failed ({type(exc).__name__}). Details are in the server log."
             ) from exc

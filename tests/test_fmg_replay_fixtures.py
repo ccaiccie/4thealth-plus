@@ -22,8 +22,15 @@ FIXTURES = Path(__file__).parent / "fixtures"
 
 # fixture dir -> (train, self-test summary). The lab token for 8.0.2 had no
 # permission on performance/usage/audit-log, hence 3 denied (FMG code -11).
+# The 8.0.2 capture predates the Network Diagram's device-database check, so that
+# one call has no recorded answer and replays as an error until it is re-recorded.
 EXPECTED = {
-    "fmg_8.0.2": ("8.0", {"ok": 14, "denied": 3, "error": 0, "skipped": 0}),
+    "fmg_8.0.2": ("8.0", {"ok": 14, "denied": 3, "error": 1, "skipped": 0}),
+}
+
+# Checks a capture is known not to contain (they replay as "error").
+NOT_RECORDED = {
+    "fmg_8.0.2": {"device_db_interfaces"},
 }
 
 
@@ -52,6 +59,8 @@ def test_selftest_passes_offline_with_expected_summary(name):
     assert report["summary"] == EXPECTED[name][1], [
         (c["id"], c["status"], c["message"]) for c in report["checks"]
     ]
+    errors = {c["id"] for c in report["checks"] if c["status"] == "error"}
+    assert errors == NOT_RECORDED.get(name, set())
     assert report["train"] == EXPECTED[name][0]
 
 

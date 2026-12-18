@@ -84,6 +84,9 @@ class FakeClient:
     def get_device_interfaces(self, adom, dev):
         return self._call("get_device_interfaces", [{"name": "port1"}])
 
+    def get_device_db_interfaces(self, dev):
+        return self._call("get_device_db_interfaces", [{"name": "port1"}])
+
 
 def _by_id(report):
     return {c["id"]: c for c in report["checks"]}

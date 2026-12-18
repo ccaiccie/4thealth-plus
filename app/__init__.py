@@ -22,6 +22,7 @@ _BLUEPRINT_MODULES = [
     "app.routes.backup_routes",
     "app.routes.sync_routes",
     "app.routes.job_routes",
+    "app.routes.network_diagram_routes",
     # "app.routes.my_new_module",  ← add future modules here
 ]
 

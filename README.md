@@ -133,6 +133,7 @@ AI-assisted change analysis to the Rule Validation tab (see Roadmap below).
 | **Audit Review** | Management-interface + CIS hardening security audit, nine automated policy hygiene checks (with a comment-based "Exempt" whitelist to permanently silence a reviewed rule), and PSIRT advisory assessment — export as CSV, JSON, or PDF |
 | **Rule Validation** | Pre-change analysis — enter requested flows, select policy packages, get per-flow verdicts; integrates zone segmentation policy checks; optional single-request **AI Assist** mode |
 | **Zone Policy** | Self-contained network segmentation policy browser — query flows, browse zones and rules, validate schema, edit database (admin only) |
+| **Network Diagram** | Topology of up to 12 firewalls in an ADOM: ports, VLANs and VDOMs with addressing, links over shared networks and IPsec, peers, and a cloud where no link is found; Hide IPs and a BCSI footer. See [docs/network-diagram.md](docs/network-diagram.md) |
 | **Map** | Interactive geographic map of all managed FortiGate devices, coloured by configurable US geographic region |
 | **Config-Delta** | Per-device install-pending diff viewer — shows exactly which FortiOS CLI lines will change on the next install; export queue for CSV, JSON, or PDF change records |
 | **Backup** | AES-256 encrypted ZIP backups of all runtime config; one-time browser download or scheduled with FTP/SFTP remote transfer |
@@ -381,6 +382,7 @@ Ansible/
 | [docs/authentication.md](docs/authentication.md) | RBAC, AD/LDAP setup, RADIUS/FortiAuthenticator setup, AD migration guide |
 | [docs/hardening.md](docs/hardening.md) | File permissions, fail2ban, Nginx rate limiting, SELinux, master security checklist |
 | [docs/operations.md](docs/operations.md) | Monitoring, updates, backup, SSL renewal |
+| [docs/network-diagram.md](docs/network-diagram.md) | Network Diagram tab: what each part means, data sources, BCSI footer, API |
 | [docs/demo-mode.md](docs/demo-mode.md) | Demo mode: the synthetic FortiManager, demo sign-ins and its guarantees |
 | [container.md](container.md) | Docker and Docker Compose deployment |
 | [CHANGELOG.md](CHANGELOG.md) | Version history and release notes |

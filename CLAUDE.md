@@ -744,6 +744,16 @@ Runtime data file (gitignored). Copy from a known-good source or build from scra
 4. Generate TLS certs: `openssl req -x509 -newkey rsa:2048 -keyout certs/key.pem -out certs/cert.pem -days 365 -nodes`
 5. Run: `gunicorn --workers 2 --threads 4 --worker-class gthread --bind 0.0.0.0:5443 wsgi:app`
 
+### Network Diagram tab
+
+Phase 1 (FMG config) of the Network Diagram plan; user guide in `docs/network-diagram.md`. Tab key `network_diagram`.
+
+- `app/network_diagram.py` — pure engine: `normalize_interface`, `normalize_phase1`, `build_graph(adom, selected, others, mode=, generated=, warnings=)`. Subnet links need exact network equality across firewalls, at least one picked end, and a prefix of /30 or longer or every end role `wan` (larger shared LANs only warn). IPsec links match remote-gw to another firewall's interface IP and merge both directions; unmatched tunnels become stubs (`dialup` for dynamic). vdom-link pairs `<name>0`/`<name>1` become links. Peers are unpicked firewalls at a link end, drawn with only their linked ports. Clouds sit between consecutive unconnected components. Selection order is kept.
+- `app/network_diagram_data.py` — `collect_config(adom, names, devices)`: thread pool (`WORKERS=8`), device-DB reads (`FMGClient.get_device_db_interfaces` / `get_device_db_ipsec_phase1` / `get_device_db_sdwan_members`, all `verbose: 1`) with proxy fallback (`source: "device"`) and `error: "unreadable"` when both fail; `MAX_SELECTED=12`, `PEER_SCAN_LIMIT=60`; unknown names raise `UnknownDevices`.
+- `app/routes/network_diagram_routes.py` — page `/network-diagram`, `GET /api/diagram/adoms`, `GET /api/diagram/adoms/<adom>/devices`, `POST /api/diagram/adoms/<adom>/build` (`mode: "live"` is 400 until phase 2).
+- `app/static/js/network_diagram.js` — plain-SVG layout and drawing (IDs `nd*`, CSS `.nd-*` in `style.css`); Hide IPs is client-side only. Footer text from `NETWORK_DIAGRAM_FOOTER`.
+- Demo: `app/demo_data/network_diagram.json` (FMG device-DB shape) feeds three extra `Ent-1` firewalls in `app/demo_fmg.py`, which answers both the device-DB and proxy reads for them from the same seed.
+
 ### Map tab (Beta)
 
 `GET /map` → `map.html` + `map.js`

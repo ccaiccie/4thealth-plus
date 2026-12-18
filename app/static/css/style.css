@@ -3133,3 +3133,107 @@ a:hover { text-decoration: underline; }
   padding: .6rem .8rem;
 }
 .login-demo-hint code { color: var(--text); }
+
+/* ── Network Diagram ─────────────────────────────────────────────────── */
+.nd-toolbar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .6rem;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+  padding: .6rem .75rem; margin-bottom: .6rem; box-shadow: var(--shadow);
+}
+.nd-field { display: flex; align-items: center; gap: .4rem; font-size: .85rem; color: var(--text-muted); }
+.nd-field .form-select { min-width: 160px; }
+.nd-check { display: flex; align-items: center; gap: .3rem; font-size: .85rem; }
+.nd-seg { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+.nd-seg-btn { border-radius: 0; background: var(--surface-alt); color: var(--text); border: 0; }
+.nd-seg-btn.active { background: var(--primary); color: #fff; }
+.nd-seg-btn:disabled { opacity: .55; cursor: not-allowed; }
+.nd-zoom { display: inline-flex; gap: .25rem; }
+.nd-picker { position: relative; }
+.nd-picker-panel {
+  position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; width: 340px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+  box-shadow: var(--shadow); padding: .5rem;
+}
+.nd-picker-list { max-height: 300px; overflow-y: auto; margin-top: .4rem; }
+.nd-picker-row {
+  display: grid; grid-template-columns: auto 1fr; column-gap: .45rem;
+  padding: .3rem .25rem; border-radius: 4px; cursor: pointer; font-size: .85rem;
+}
+.nd-picker-row:hover { background: var(--surface-alt); }
+.nd-picker-row input { grid-row: span 2; align-self: center; }
+.nd-picker-meta { color: var(--text-muted); font-size: .75rem; }
+.nd-picker-note { color: var(--text-muted); font-size: .75rem; padding: .3rem .25rem; }
+.nd-status { font-size: .85rem; color: var(--text-muted); margin: .2rem 0 .4rem; }
+.nd-status-error { color: var(--danger); }
+.nd-warnings {
+  list-style: none; margin: 0 0 .5rem; padding: .45rem .7rem; font-size: .8rem;
+  border-left: 3px solid var(--warning); background: var(--surface); border-radius: 4px;
+}
+.nd-warnings li + li { margin-top: .2rem; }
+.nd-body { display: grid; grid-template-columns: 1fr 300px; gap: .6rem; }
+@media (max-width: 1000px) { .nd-body { grid-template-columns: 1fr; } }
+.nd-canvas {
+  height: 68vh; min-height: 420px; background: var(--surface); border: 1px solid var(--border);
+  border-radius: 8px; overflow: hidden;
+}
+#ndSvg { width: 100%; height: 100%; display: block; cursor: grab; user-select: none; }
+#ndSvg.nd-panning { cursor: grabbing; }
+.nd-details {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+  padding: .75rem; font-size: .85rem; overflow-y: auto; max-height: 68vh;
+}
+.nd-details h3 { font-size: 1rem; margin-bottom: .15rem; }
+.nd-details h4 { font-size: .85rem; margin: .7rem 0 .3rem; }
+.nd-details-sub, .nd-details-empty, .nd-details-note { color: var(--text-muted); font-size: .8rem; }
+.nd-details-note { margin-top: .7rem; }
+.nd-dl { display: grid; grid-template-columns: max-content 1fr; gap: .25rem .7rem; margin-top: .6rem; }
+.nd-dl dt { color: var(--text-muted); }
+.nd-dl dd { word-break: break-word; }
+.nd-details-links { padding-left: 1rem; }
+.nd-legend { display: flex; flex-wrap: wrap; gap: 1.2rem; font-size: .78rem; color: var(--text-muted); margin-top: .5rem; }
+.nd-legend span { display: inline-flex; align-items: center; gap: .35rem; }
+.nd-footer { margin-top: .5rem; font-size: .78rem; color: var(--text-muted); font-weight: 600; }
+
+/* SVG parts */
+.nd-card rect { fill: var(--surface-alt); stroke: var(--primary); stroke-width: 1.5; }
+.nd-card.nd-peer rect { stroke-dasharray: 6 4; stroke: var(--text-muted); }
+.nd-card { cursor: pointer; }
+.nd-card-name { font-size: 15px; font-weight: 700; fill: var(--text); }
+.nd-card-meta { font-size: 12px; fill: var(--text-muted); }
+.nd-chip rect { fill: var(--surface); stroke: var(--border); }
+.nd-chip text { font-size: 10.5px; fill: var(--text); }
+.nd-chip-ha rect { stroke: var(--primary); }
+.nd-chip-warn rect { stroke: var(--warning); }
+.nd-chip-warn text { fill: var(--warning); }
+.nd-chip-muted text, .nd-chip-peer text { fill: var(--text-muted); }
+.nd-band rect { fill: var(--surface-alt); opacity: .55; stroke: var(--border); stroke-dasharray: 3 3; }
+.nd-band-head { font-size: 11px; font-weight: 600; fill: var(--text-muted); }
+.nd-stem { stroke: var(--text-muted); stroke-width: 1.6; fill: none; }
+.nd-substem { stroke-width: 1.2; }
+.nd-pill { cursor: pointer; }
+.nd-pill rect { fill: var(--surface); stroke: var(--border); stroke-width: 1.2; }
+.nd-pill:hover rect, .nd-pill:focus rect { stroke: var(--accent); }
+.nd-pill.nd-selected rect { stroke: var(--accent); stroke-width: 2.4; }
+.nd-pill.nd-down { opacity: .5; }
+.nd-pill.nd-unaddressed rect { stroke-dasharray: 4 3; }
+.nd-pill.nd-loopback rect { fill: var(--surface-alt); }
+.nd-pill.nd-summary rect { fill: var(--surface-alt); stroke-dasharray: 2 2; }
+.nd-pill-name { font-size: 12.5px; font-weight: 600; fill: var(--text); }
+.nd-pill-ip { font-size: 12px; fill: var(--text); font-family: ui-monospace, Menlo, Consolas, monospace; }
+.nd-pill-net { font-size: 11.5px; fill: var(--text-muted); font-family: ui-monospace, Menlo, Consolas, monospace; }
+.nd-pill-type { font-size: 10.5px; fill: var(--accent); }
+.nd-zone { stroke: var(--success); stroke-width: 1.6; fill: none; }
+.nd-zone-label { font-size: 10.5px; fill: var(--success); }
+.nd-link-subnet { stroke: var(--accent); stroke-width: 2.2; fill: none; }
+.nd-link-ipsec { stroke: var(--warning); stroke-width: 2; stroke-dasharray: 7 5; fill: none; }
+.nd-link-vdom { stroke: var(--text-muted); stroke-width: 1.6; stroke-dasharray: 2 3; fill: none; }
+.nd-link-label { font-size: 11px; fill: var(--text); paint-order: stroke; stroke: var(--surface); stroke-width: 3px; }
+.nd-stub-line { stroke: var(--warning); stroke-width: 1.6; stroke-dasharray: 4 4; fill: none; }
+.nd-stub-box { fill: var(--surface); stroke: var(--warning); }
+.nd-stub-text { font-size: 10.5px; fill: var(--text); }
+.nd-cloud-shape { fill: var(--surface-alt); stroke: var(--text-muted); stroke-width: 1.4; }
+.nd-cloud-line { stroke: var(--text-muted); stroke-width: 1.4; stroke-dasharray: 5 4; fill: none; }
+.nd-cloud-text { font-size: 11px; fill: var(--text-muted); }
+.nd-svg-footer { font-size: 11px; font-weight: 600; fill: var(--text-muted); }
+#ndSvg.nd-has-focus [data-fw]:not(.nd-focus),
+#ndSvg.nd-has-focus .nd-link:not(.nd-focus) { opacity: .22; }

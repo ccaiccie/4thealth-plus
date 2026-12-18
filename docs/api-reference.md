@@ -124,6 +124,15 @@ All endpoints are admin-only. A rule is `{name, adom, packages[], email, format 
 | GET | `/api/map/status` | Lightweight cache status poll |
 | POST | `/api/map/refresh` `*` | Trigger an immediate background map cache refresh |
 
+## Network Diagram
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/network-diagram` | Network Diagram page (tab `network_diagram`) |
+| GET | `/api/diagram/adoms` | ADOMs the user may draw (filtered to allowed ADOMs, `Forti*` left out) |
+| GET | `/api/diagram/adoms/<adom>/devices` | Firewall picker rows |
+| POST | `/api/diagram/adoms/<adom>/build` | Body `{"devices": [...], "mode": "config"}` (max 12); returns firewalls, links, stubs, clouds, warnings. See [network-diagram.md](network-diagram.md) |
+
 ## Admin `*`
 
 | Method | Path | Description |

@@ -1985,6 +1985,69 @@ class FMGClient:
         """Return firewall IP pool objects: the ADOM's, the global database's, or both."""
         return self.get_objects(adom, "ippool", scope, strict)
 
+    def _get_verbose(self, url: str):
+        """GET with ``verbose: 1`` so FMG returns enum values as names, not ints."""
+        body = {
+            "id": self._next_id(),
+            "method": "get",
+            "params": [{"url": url, "verbose": 1}],
+        }
+        if self.session:
+            body["session"] = self.session
+        data = self._post(body)
+        result = data.get("result", [{}])[0]
+        status = result.get("status", {})
+        if status.get("code", -1) != 0:
+            raise FMGError(f"FMG error on {url}: {status}", code=status.get("code"))
+        return result.get("data")
+
+    def get_device_db_interfaces(self, device: str) -> list:
+        """System interfaces (all VDOMs) from FortiManager's device database.
+
+        ``/pm/config/device/<dev>/global/system/interface``: FMG's copy of the
+        config, so it answers for an offline FortiGate too. Each entry carries its
+        ``vdom``. Raises FMGError on failure (the Network Diagram falls back to the
+        live proxy read).
+        """
+        data = self._get_verbose(f"/pm/config/device/{device}/global/system/interface")
+        if data is None:
+            return []
+        if not isinstance(data, list):
+            raise FMGError(f"unexpected interface data for {device}")
+        return [d for d in data if isinstance(d, dict)]
+
+    def get_device_db_ipsec_phase1(self, device: str, vdom: str) -> list:
+        """IPsec phase1-interface entries of one VDOM from the device database."""
+        data = self._get_verbose(
+            f"/pm/config/device/{device}/vdom/{vdom}/vpn/ipsec/phase1-interface"
+        )
+        if not isinstance(data, list):
+            return []
+        out = []
+        for d in data:
+            if isinstance(d, dict):
+                d = dict(d)
+                d.setdefault("vdom", vdom)
+                out.append(d)
+        return out
+
+    def get_device_db_sdwan_members(self, device: str, vdom: str) -> list:
+        """SD-WAN members of one VDOM as ``[{"interface", "zone"}]`` (device database)."""
+        data = self._get_verbose(f"/pm/config/device/{device}/vdom/{vdom}/system/sdwan")
+        if not isinstance(data, dict):
+            return []
+        out = []
+        for m in data.get("members") or []:
+            if not isinstance(m, dict):
+                continue
+            iface = m.get("interface")
+            zone = m.get("zone")
+            iface = iface[0] if isinstance(iface, list) and iface else iface
+            zone = zone[0] if isinstance(zone, list) and zone else zone
+            if iface:
+                out.append({"interface": str(iface), "zone": str(zone or "sdwan")})
+        return out
+
     def get_device_vip_objects(self, device: str, vdom: str = "root") -> list:
         """Return VIP objects from a specific device/vdom via the per-device DB path.
 

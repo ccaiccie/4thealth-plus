@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}Network Diagram — 4THealth+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h2>&#128376;&#65039; Network Diagram</h2>
+    <span class="last-updated" id="ndGenerated"></span>
+  </div>
+</div>
+
+<div class="nd-toolbar" role="toolbar" aria-label="Network Diagram controls">
+  <label class="nd-field">
+    <span>ADOM</span>
+    <select id="ndAdom" class="form-select"><option value="">Loading…</option></select>
+  </label>
+
+  <div class="nd-picker" id="ndPicker">
+    <button type="button" class="btn btn-secondary btn-sm" id="ndPickerBtn" aria-expanded="false" aria-controls="ndPickerPanel">
+      Firewalls: <span id="ndPickedCount">none</span> &#9662;
+    </button>
+    <div class="nd-picker-panel" id="ndPickerPanel" hidden>
+      <input type="search" id="ndPickerSearch" class="form-control" placeholder="Search firewalls…" autocomplete="off" aria-label="Search firewalls">
+      <div class="nd-picker-list" id="ndPickerList"></div>
+      <div class="nd-picker-note">Up to {{ max_selected }} per diagram.</div>
+    </div>
+  </div>
+
+  <div class="nd-seg" role="group" aria-label="Data source">
+    <button type="button" class="btn btn-sm nd-seg-btn active" id="ndModeConfig" aria-pressed="true">FMG config</button>
+    <button type="button" class="btn btn-sm nd-seg-btn" id="ndModeLive" aria-pressed="false" disabled title="Live link status comes in a later release">Live</button>
+  </div>
+
+  <button type="button" class="btn btn-primary btn-sm" id="ndDraw" disabled>Draw</button>
+
+  <label class="nd-check"><input type="checkbox" id="ndHideIps"> Hide IPs</label>
+  <label class="nd-check"><input type="checkbox" id="ndShowUnaddressed"> Show unaddressed</label>
+
+  <div class="nd-zoom" role="group" aria-label="Zoom">
+    <button type="button" class="btn btn-secondary btn-sm" id="ndZoomOut" aria-label="Zoom out">&minus;</button>
+    <button type="button" class="btn btn-secondary btn-sm" id="ndZoomIn" aria-label="Zoom in">+</button>
+    <button type="button" class="btn btn-secondary btn-sm" id="ndFit">Fit</button>
+  </div>
+
+  <button type="button" class="btn btn-secondary btn-sm" id="ndExport" disabled title="Export to HTML, PDF and print comes in a later release">Export</button>
+</div>
+
+<div class="nd-status" id="ndStatus" aria-live="polite">Pick an ADOM and one or more firewalls, then Draw.</div>
+<ul class="nd-warnings" id="ndWarnings" hidden></ul>
+
+<div class="nd-body">
+  <div class="nd-canvas" id="ndCanvas">
+    <svg id="ndSvg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Network diagram"></svg>
+  </div>
+  <aside class="nd-details" id="ndDetails" aria-live="polite">
+    <div class="nd-details-empty">Click a firewall or an interface for details.</div>
+  </aside>
+</div>
+
+<div class="nd-legend">
+  <span><svg width="34" height="10" aria-hidden="true"><line x1="2" y1="5" x2="32" y2="5" class="nd-link-subnet"/></svg> shared subnet</span>
+  <span><svg width="34" height="10" aria-hidden="true"><line x1="2" y1="5" x2="32" y2="5" class="nd-link-ipsec"/></svg> IPsec tunnel</span>
+  <span><svg width="34" height="10" aria-hidden="true"><line x1="2" y1="5" x2="32" y2="5" class="nd-link-vdom"/></svg> VDOM link</span>
+  <span><svg width="34" height="10" aria-hidden="true"><line x1="2" y1="5" x2="32" y2="5" class="nd-stub-line"/></svg> tunnel to a gateway not in this ADOM</span>
+</div>
+
+<div class="nd-footer" id="ndFooter">{{ footer }}</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window._ndConfig = {
+    footer: {{ footer | tojson }},
+    maxSelected: {{ max_selected | tojson }},
+  };
+</script>
+<script src="{{ url_for('static', filename='js/network_diagram.js') }}?v=1"></script>
+{% endblock %}
