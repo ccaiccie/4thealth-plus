@@ -88,6 +88,9 @@ def _connect(cfg: dict) -> smtplib.SMTP:
 def send_email(
     to: str, subject: str, body_html: str, attachments: list[dict] | None = None
 ) -> None:
+    from app.demo import refuse_outbound
+
+    refuse_outbound("email")
     cfg = load_smtp_config()
     if not cfg.get("enabled"):
         raise RuntimeError("SMTP not enabled — configure SMTP in Admin → Config-Diff")
@@ -112,5 +115,11 @@ def test_connection(to_address: str) -> dict:
             "<p>SMTP connection test from 4THealth+ — if you received this, SMTP is working.</p>",
         )
         return {"ok": True}
+    except RuntimeError as exc:  # raised here: SMTP not enabled / no host
+        from app.errors import public_message
+
+        return {"ok": False, "error": public_message(exc)}
     except Exception as exc:
-        return {"ok": False, "error": str(exc)}
+        from app.errors import connection_error
+
+        return {"ok": False, "error": connection_error("smtp", exc)}

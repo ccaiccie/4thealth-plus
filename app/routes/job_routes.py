@@ -14,6 +14,7 @@ from flask import Blueprint, jsonify, request, session
 from app import job_handlers, job_store
 from app.config import Config
 from app.decorators import check_adom_access, tab_required
+from app.errors import public_message
 from app.security import internal_api_error
 
 bp = Blueprint("jobs", __name__, url_prefix="/api/jobs")
@@ -43,7 +44,7 @@ def create_job():
     try:
         adom, req = job_handlers.prepare(kind, data)
     except ValueError as exc:
-        return jsonify({"error": str(exc)}), 400
+        return jsonify({"error": public_message(exc)}), 400
     if err := check_adom_access(adom):
         return err
     try:

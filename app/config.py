@@ -2,6 +2,8 @@
 
 import json
 import os
+import secrets
+import sys
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -10,9 +12,24 @@ load_dotenv()
 
 _BASE_DIR = Path(__file__).parent.parent
 
+# Demo mode (app/demo.py): a synthetic FortiManager, seeded users and settings,
+# changes disabled. Never contacts a real FortiManager.
+DEMO_MODE = os.environ.get("DEMO_MODE", "false").strip().lower() in {
+    "1",
+    "true",
+    "yes",
+    "on",
+}
+# Demo hosts end in this reserved TLD, which never resolves (RFC 6761).
+DEMO_FMG_HOST = "fmg.demo.invalid"
+
 
 def _load_infra_targets() -> list:
-    path = _BASE_DIR / "infra_targets.json"
+    path = (
+        _BASE_DIR / "app" / "demo_data" / "infra_targets.json"
+        if DEMO_MODE
+        else _BASE_DIR / "infra_targets.json"
+    )
     if path.exists():
         with path.open() as f:
             return json.load(f)
@@ -22,6 +39,13 @@ def _load_infra_targets() -> list:
 def _require_secret_key() -> str:
     val = os.environ.get("SECRET_KEY", "")
     if not val or val == "change-me-in-production":
+        if DEMO_MODE:
+            # A throwaway key: demo sessions end when the process restarts.
+            print(
+                "[config] DEMO_MODE: SECRET_KEY not set, using a random one",
+                file=sys.stderr,
+            )
+            return secrets.token_hex(32)
         raise RuntimeError(
             "SECRET_KEY is not set or is the insecure default. "
             "Generate one with: python manage_users.py secret"
@@ -62,6 +86,7 @@ def _env_int(name: str, default: int | None) -> int | None:
 
 
 class Config:
+    DEMO_MODE = DEMO_MODE
     SECRET_KEY = _require_secret_key()
     # Browser cookies are scoped by domain+path, not by port (RFC 6265).
     # Without a unique name here, this collides with any other Flask app's
@@ -93,11 +118,14 @@ class Config:
     INFRA_TARGETS: list = _load_infra_targets()
 
     # Primary FortiManager host — used for ADOM/device queries (fmg_helpers.py)
-    FMG_PRIMARY_HOST = os.environ.get("FMG_PRIMARY_HOST", "")
+    # Demo mode ignores the FMG_* settings and uses the synthetic FortiManager.
+    FMG_PRIMARY_HOST = (
+        DEMO_FMG_HOST if DEMO_MODE else os.environ.get("FMG_PRIMARY_HOST", "")
+    )
 
-    FMG_USERNAME = os.environ.get("FMG_USERNAME", "")
-    FMG_PASSWORD = os.environ.get("FMG_PASSWORD", "")
-    FMG_API_TOKEN = os.environ.get("FMG_API_TOKEN", "")
+    FMG_USERNAME = "" if DEMO_MODE else os.environ.get("FMG_USERNAME", "")
+    FMG_PASSWORD = "" if DEMO_MODE else os.environ.get("FMG_PASSWORD", "")
+    FMG_API_TOKEN = "demo-token" if DEMO_MODE else os.environ.get("FMG_API_TOKEN", "")
 
     FMG_VERIFY_SSL = os.environ.get("FMG_VERIFY_SSL", "true").lower() == "true"
     FMG_TIMEOUT = int(os.environ.get("FMG_TIMEOUT", "30"))
@@ -115,7 +143,9 @@ class Config:
     MEM_CRIT = int(os.environ.get("MEM_CRIT", "90"))
 
     # RADIUS / FortiAuthenticator (optional)
-    RADIUS_ENABLED = os.environ.get("RADIUS_ENABLED", "false").lower() == "true"
+    RADIUS_ENABLED = (
+        not DEMO_MODE and os.environ.get("RADIUS_ENABLED", "false").lower() == "true"
+    )
     RADIUS_HOST = os.environ.get("RADIUS_HOST", "")
     RADIUS_PORT = int(os.environ.get("RADIUS_PORT", "1812"))
     # Secondary FAC for HA / maintenance failover — leave blank if not used
@@ -136,7 +166,10 @@ class Config:
     # else (default "off") means this process starts NO schedulers and
     # expects `python -m app.collector` to be running separately. See
     # app/collector.py and docker-compose.yml's `collector` service.
-    RUN_SCHEDULERS = os.environ.get("RUN_SCHEDULERS", "off").lower()
+    # Demo mode defaults to "inline" so one process is the whole demo.
+    RUN_SCHEDULERS = os.environ.get(
+        "RUN_SCHEDULERS", "inline" if DEMO_MODE else "off"
+    ).lower()
 
     # Scale layers (1,000+ FortiGate work, see
     # docs/superpowers/specs/2026-11-10-scale-1000-fortigates-design.md).
@@ -186,6 +219,12 @@ class Config:
     NETWORK_ROUTES_MAX_AGE_MINUTES = _env_int("NETWORK_ROUTES_MAX_AGE_MINUTES", 90)
     NETWORK_ROUTES_WORKERS = _env_int("NETWORK_ROUTES_WORKERS", 4)
     NETWORK_ROUTES_MAX_ROUTES = _env_int("NETWORK_ROUTES_MAX_ROUTES", 50000)
+    # Network Diagram: line printed under every diagram (and later on exports).
+    NETWORK_DIAGRAM_FOOTER = os.getenv(
+        "NETWORK_DIAGRAM_FOOTER",
+        "CONFIDENTIAL \u00b7 BCSI \u00b7 This diagram shows network addressing. "
+        "Handle under your CIP-011 information protection program.",
+    ).strip()
     JOB_QUEUE = _env_flag("JOB_QUEUE")
     JOB_MAX_RUNNING = _env_int("JOB_MAX_RUNNING", 2)
     JOB_MAX_QUEUED_PER_USER = _env_int("JOB_MAX_QUEUED_PER_USER", 5)
@@ -193,7 +232,9 @@ class Config:
     JOB_RETENTION_DAYS = _env_int("JOB_RETENTION_DAYS", 7)
 
     # SNMP (FortiManager / FortiAnalyzer / FortiAuthenticator CPU & memory polling)
-    SNMP_ENABLED = os.environ.get("SNMP_ENABLED", "false").lower() == "true"
+    SNMP_ENABLED = (
+        not DEMO_MODE and os.environ.get("SNMP_ENABLED", "false").lower() == "true"
+    )
     SNMP_PORT = int(os.environ.get("SNMP_PORT", "161"))
     SNMP_TIMEOUT = int(os.environ.get("SNMP_TIMEOUT", "5"))
     SNMP_RETRIES = int(os.environ.get("SNMP_RETRIES", "1"))

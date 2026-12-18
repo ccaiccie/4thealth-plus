@@ -61,7 +61,7 @@ class LLMProvider(ABC):
         try:
             parsed = json.loads(text)
         except json.JSONDecodeError as exc:
-            raise LLMError(f"model did not return valid JSON: {exc}") from exc
+            raise LLMError("model did not return valid JSON") from exc
         if not isinstance(parsed, dict):
             raise LLMError("model's JSON response was not a JSON object")
         return parsed

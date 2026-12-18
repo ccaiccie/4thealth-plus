@@ -16,6 +16,8 @@ __all__ = ["LLMError", "LLMProvider", "get_provider"]
 
 def get_provider() -> LLMProvider:
     """Return the configured LLM provider instance."""
+    if Config.DEMO_MODE:
+        raise LLMError("Demo mode: AI Assist is disabled.")
     provider = (Config.AI_PROVIDER or "claude").lower()
     if provider == "claude":
         from app.llm.claude_provider import ClaudeProvider

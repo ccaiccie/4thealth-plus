@@ -84,6 +84,9 @@ class FakeClient:
     def get_device_interfaces(self, adom, dev):
         return self._call("get_device_interfaces", [{"name": "port1"}])
 
+    def get_device_db_interfaces(self, dev):
+        return self._call("get_device_db_interfaces", [{"name": "port1"}])
+
 
 def _by_id(report):
     return {c["id"]: c for c in report["checks"]}
@@ -117,7 +120,8 @@ def test_other_exception_is_error_with_message_and_does_not_stop_run():
     fc = FakeClient(raises={"get_address_objects": RuntimeError("boom")})
     r = run_selftest(fc)
     c = _by_id(r)["address_objects"]
-    assert c["status"] == "error" and "boom" in c["message"]
+    assert c["status"] == "error" and "Call failed" in c["message"]
+    assert "boom" not in c["message"]  # unexpected errors only go to the log
     assert _by_id(r)["service_objects"]["status"] == "ok"
 
 

@@ -25,6 +25,7 @@ from flask import Blueprint, current_app, jsonify, render_template, request, ses
 from app import inventory, registry
 from app import policies as policy_facade
 from app.decorators import check_adom_access, tab_required
+from app.errors import ai_error, internal_error, public_message
 from app.fmg_client import FMGError
 from app.fmg_helpers import make_client
 from app.rule_review import analyze_flows, zone_script_available
@@ -517,7 +518,7 @@ def rr_ai_assist():
                             "notes": ["Could not determine path relevance"],
                         }
     except PlannerDataError as exc:
-        return jsonify({"error": str(exc), "source": exc.source}), 502
+        return jsonify({"error": public_message(exc), "source": exc.source}), 502
     except FMGError as exc:
         return upstream_api_error("rule_review", exc)
     except Exception as exc:
@@ -545,7 +546,7 @@ def rr_ai_assist():
             user=session.get("user"),
         )
     except Exception as exc:
-        narrative_error = str(exc)
+        narrative_error = ai_error("rule_review", exc)
 
     return jsonify(
         {
@@ -629,8 +630,12 @@ def rr_ai_assist_fqdn():
                 ticket_id=ticket_id,
                 firewalls=[f"{fw['device']}:{fw['adom']}" for fw in firewalls_raw],
             )
+        except (ValueError, KeyError) as exc:
+            msg = f"Could not parse uploaded .xlsx: {public_message(exc)}"
+            return jsonify({"error": msg}), 400
         except Exception as exc:
-            return jsonify({"error": f"Could not parse uploaded .xlsx: {exc}"}), 400
+            msg = internal_error("rule_review", "Could not parse uploaded .xlsx", exc)
+            return jsonify({"error": msg}), 400
         if not parsed.entries:
             return jsonify(
                 {
@@ -723,7 +728,7 @@ def rr_ai_assist_fqdn():
         with make_client() as fmg:
             plan = plan_fqdn_change(fqdn_request, fmg_client=fmg)
     except PlannerDataError as exc:
-        return jsonify({"error": str(exc), "source": exc.source}), 502
+        return jsonify({"error": public_message(exc), "source": exc.source}), 502
     except FMGError as exc:
         return upstream_api_error("rule_review", exc)
     except Exception as exc:
@@ -754,7 +759,7 @@ def rr_ai_assist_fqdn():
             user=session.get("user"),
         )
     except Exception as exc:
-        narrative_error = str(exc)
+        narrative_error = ai_error("rule_review", exc)
 
     return jsonify(
         {
@@ -847,8 +852,12 @@ def rr_ai_assist_hygiene_fix():
             for f in pasted_findings:
                 if isinstance(f, dict) and "check" in f:
                     f["check"] = _normalize_check_key(f["check"])
+    except (ValueError, KeyError) as exc:
+        msg = f"Could not parse findings: {public_message(exc)}"
+        return jsonify({"error": msg}), 400
     except Exception as exc:
-        return jsonify({"error": f"Could not parse findings: {exc}"}), 400
+        msg = internal_error("rule_review", "Could not parse findings", exc)
+        return jsonify({"error": msg}), 400
 
     if not pasted_findings:
         return jsonify({"error": "No findings found in the provided data"}), 400
@@ -887,7 +896,7 @@ def rr_ai_assist_hygiene_fix():
             user=session.get("user"),
         )
     except Exception as exc:
-        narrative_error = str(exc)
+        narrative_error = ai_error("rule_review", exc)
 
     return jsonify(
         {

@@ -1,0 +1,7 @@
+[
+  {
+    "label": "FortiManager (demo)",
+    "host": "fmg.demo.invalid",
+    "type": "FortiManager"
+  }
+]

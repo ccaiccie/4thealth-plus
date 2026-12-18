@@ -13,6 +13,7 @@ from app.decorators import (
     login_required,
     tab_required,
 )
+from app.errors import device_error
 from app.fmg_client import PROXY_ENDPOINTS, FMGClient, FMGError
 from app.fmg_helpers import expand_ha_members
 from app.fmg_helpers import make_client as _make_client
@@ -54,6 +55,12 @@ def _extract_percent(resource_payload, key: str) -> float:
     return 0.0
 
 
+def _pct_in_text(text) -> float | None:
+    """Last ``NN.N%`` in text such as ``28.4%`` or ``3,344,092 KB 13.5%``."""
+    found = re.findall(r"(\d+(?:\.\d+)?)\s*%", str(text or ""))
+    return float(found[-1]) if found else None
+
+
 def _parse_cpu(perf: dict, usage: dict, sys_status: dict) -> float:
     """Extract CPU % from whichever FMG endpoint returned data."""
     # Shape A — /sys/resource/performance: {"cpu": 12}  (plain int/float)
@@ -82,6 +89,10 @@ def _parse_cpu(perf: dict, usage: dict, sys_status: dict) -> float:
                 )
                 if val is not None:
                     return float(val)
+                # FMG 8.0 /cli/global/system/performance: {"Used": "28.4%"}
+                pct = _pct_in_text(v.get("Used"))
+                if pct is not None:
+                    return pct
             if isinstance(v, list) and v:
                 val = v[0].get("current") or v[0].get("current_val") or v[0].get("used")
                 if val is not None:
@@ -132,6 +143,11 @@ def _parse_mem(perf: dict, usage: dict, sys_status: dict) -> float:
                 used = float(v.get("used", 0) or 0)
                 if total > 0:
                     return round(used / total * 100, 1)
+                # FMG 8.0 /cli/global/system/performance:
+                # {"Memory": {"Used": "3,344,092 KB 13.5%"}}
+                pct = _pct_in_text(v.get("Used"))
+                if pct is not None:
+                    return pct
             if isinstance(v, list) and v:
                 pct = (
                     v[0].get("current")
@@ -967,7 +983,8 @@ def device_health_stream(adom: str, device_name: str):
             payload = _assemble_health(adom, device_name, dev_rec, vdoms_raw, raw, pkgs)
             yield f"event: done\ndata: {json.dumps(payload)}\n\n"
         except Exception as exc:
-            yield f"event: error\ndata: {json.dumps({'error': str(exc)})}\n\n"
+            err = device_error("api.device_health", "Could not load device health", exc)
+            yield f"event: error\ndata: {json.dumps({'error': err})}\n\n"
 
     return Response(
         generate(),

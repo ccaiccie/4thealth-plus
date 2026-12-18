@@ -1,0 +1,701 @@
+{
+ "_comment": "Demo firewalls for the Network Diagram tab, added to ADOM Ent-1 by app/demo_fmg.py. FortiManager device database shape. Addresses are RFC 5737, RFC 6598 and RFC 1918 ranges; names and serials are made up.",
+ "adom": "Ent-1",
+ "devices": [
+  {
+   "record": {
+    "name": "FW-DAL-CORE",
+    "ip": "10.250.0.1",
+    "sn": "FGDEMO0000000001",
+    "platform_str": "FortiGate-600F",
+    "os_ver": 7,
+    "mr": 4,
+    "patch": 8,
+    "conn_status": 1,
+    "conf_status": 1,
+    "db_status": 1,
+    "ha_mode": 1,
+    "mgt_vdom": "root",
+    "vdom": [
+     {
+      "name": "root",
+      "status": "enable"
+     },
+     {
+      "name": "ot",
+      "status": "enable"
+     }
+    ],
+    "latitude": "32.7767",
+    "longitude": "-96.7970",
+    "desc": "Dallas data center core",
+    "ha_slave": [
+     {
+      "name": "FW-DAL-CORE-A",
+      "sn": "FGDEMO0000000100",
+      "role": "master",
+      "prio": 200,
+      "status": 1
+     },
+     {
+      "name": "FW-DAL-CORE-B",
+      "sn": "FGDEMO0000000101",
+      "role": "slave",
+      "prio": 100,
+      "status": 1
+     }
+    ]
+   },
+   "interfaces": [
+    {
+     "name": "wan1",
+     "type": "physical",
+     "vdom": [
+      "root"
+     ],
+     "status": "up",
+     "ip": [
+      "203.0.113.2",
+      "255.255.255.248"
+     ],
+     "role": "wan",
+     "alias": "ISP-A",
+     "allowaccess": [
+      "ping"
+     ],
+     "ipv6": {
+      "ip6-address": "2001:db8:10::2/64"
+     },
+     "description": "Internet, ISP A"
+    },
+    {
+     "name": "dmz",
+     "type": "physical",
+     "vdom": [
+      "root"
+     ],
+     "status": "up",
+     "ip": [
+      "192.168.50.1",
+      "255.255.255.0"
+     ],
+     "role": "dmz",
+     "allowaccess": [
+      "ping"
+     ],
+     "description": "Public servers"
+    },
+    {
+     "name": "port1",
+     "type": "physical",
+     "vdom": [
+      "root"
+     ],
+     "status": "up",
+     "ip": [
+      "0.0.0.0",
+      "0.0.0.0"
+     ]
+    },
+    {
+     "name": "port2",
+     "type": "physical",
+     "vdom": [
+      "root"
+     ],
+     "status": "up",
+     "ip": [
+      "0.0.0.0",
+      "0.0.0.0"
+     ]
+    },
+    {
+     "name": "lan-agg",
+     "type": "aggregate",
+     "vdom": [
+      "root"
+     ],
+     "status": "up",
+     "ip": [
+      "10.10.0.1",
+      "255.255.255.0"
+     ],
+     "role": "lan",
+     "member": [
+      "port1",
+      "port2"
+     ],
+     "allowaccess": [
+      "ping",
+      "https",
+      "ssh"
+     ],
+     "description": "LACP to core switches"
+    },
+    {
+     "name": "vlan110",
+     "type": "vlan",
+     "vdom": [
+      "root"
+     ],
+     "status": "up",
+     "ip": [
+      "10.10.110.1",
+      "255.255.255.0"
+     ],
+     "role": "lan",
+     "interface": [
+      "lan-agg"
+     ],
+     "vlanid": 110,
+     "alias": "users"
+    },
+    {
+     "name": "vlan120",
+     "type": "vlan",
+     "vdom": [
+      "root"
+     ],
+     "status": "up",
+     "ip": [
+      "10.10.120.1",
+      "255.255.255.0"
+     ],
+     "role": "lan",
+     "interface": [
+      "lan-agg"
+     ],
+     "vlanid": 120,
+     "alias": "voice"
+    },
+    {
+     "name": "vlan130",
+     "type": "vlan",
+     "vdom": [
+      "root"
+     ],
+     "status": "up",
+     "ip": [
+      "10.10.130.1",
+      "255.255.255.0"
+     ],
+     "role": "lan",
+     "interface": [
+      "lan-agg"
+     ],
+     "vlanid": 130,
+     "alias": "servers",
+     "secondaryip": [
+      {
+       "id": 1,
+       "ip": [
+        "10.10.131.1",
+        "255.255.255.0"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "port5",
+     "type": "physical",
+     "vdom": [
+      "root"
+     ],
+     "status": "up",
+     "ip": [
+      "192.0.2.1",
+      "255.255.255.252"
+     ],
+     "role": "wan",
+     "alias": "transit-msp",
+     "description": "Transit to FW-MSP-EDGE"
+    },
+    {
+     "name": "port6",
+     "type": "physical",
+     "vdom": [
+      "root"
+     ],
+     "status": "down",
+     "ip": [
+      "0.0.0.0",
+      "0.0.0.0"
+     ],
+     "description": "Spare"
+    },
+    {
+     "name": "port7",
+     "type": "physical",
+     "vdom": [
+      "root"
+     ],
+     "status": "up",
+     "ip": [
+      "0.0.0.0",
+      "0.0.0.0"
+     ]
+    },
+    {
+     "name": "loop0",
+     "type": "loopback",
+     "vdom": [
+      "root"
+     ],
+     "status": "up",
+     "ip": [
+      "10.255.0.1",
+      "255.255.255.255"
+     ],
+     "description": "Router ID"
+    },
+    {
+     "name": "ot-link0",
+     "type": "vdom-link",
+     "vdom": [
+      "root"
+     ],
+     "status": "up",
+     "ip": [
+      "10.254.0.1",
+      "255.255.255.252"
+     ]
+    },
+    {
+     "name": "ot-link1",
+     "type": "vdom-link",
+     "vdom": [
+      "ot"
+     ],
+     "status": "up",
+     "ip": [
+      "10.254.0.2",
+      "255.255.255.252"
+     ]
+    },
+    {
+     "name": "port8",
+     "type": "physical",
+     "vdom": [
+      "ot"
+     ],
+     "status": "up",
+     "ip": [
+      "172.16.10.1",
+      "255.255.255.0"
+     ],
+     "role": "lan",
+     "alias": "ot-net",
+     "description": "Plant network"
+    },
+    {
+     "name": "to-msp",
+     "type": "tunnel",
+     "vdom": [
+      "root"
+     ],
+     "status": "up",
+     "ip": [
+      "0.0.0.0",
+      "0.0.0.0"
+     ],
+     "interface": [
+      "wan1"
+     ]
+    },
+    {
+     "name": "remote-users",
+     "type": "tunnel",
+     "vdom": [
+      "root"
+     ],
+     "status": "up",
+     "ip": [
+      "0.0.0.0",
+      "0.0.0.0"
+     ],
+     "interface": [
+      "wan1"
+     ]
+    }
+   ],
+   "ipsec": {
+    "root": [
+     {
+      "name": "to-msp",
+      "type": "static",
+      "interface": [
+       "wan1"
+      ],
+      "remote-gw": "198.51.100.10"
+     },
+     {
+      "name": "remote-users",
+      "type": "dynamic",
+      "interface": [
+       "wan1"
+      ],
+      "remote-gw": "0.0.0.0"
+     }
+    ]
+   },
+   "sdwan": {}
+  },
+  {
+   "record": {
+    "name": "FW-MSP-EDGE",
+    "ip": "10.250.0.2",
+    "sn": "FGDEMO0000000002",
+    "platform_str": "FortiGate-200F",
+    "os_ver": 7,
+    "mr": 4,
+    "patch": 8,
+    "conn_status": 1,
+    "conf_status": 1,
+    "db_status": 1,
+    "ha_mode": 0,
+    "mgt_vdom": "root",
+    "vdom": [
+     {
+      "name": "root",
+      "status": "enable"
+     }
+    ],
+    "latitude": "44.9778",
+    "longitude": "-93.2650",
+    "desc": "Managed services edge"
+   },
+   "interfaces": [
+    {
+     "name": "wan1",
+     "type": "physical",
+     "vdom": [
+      "root"
+     ],
+     "status": "up",
+     "ip": [
+      "198.51.100.10",
+      "255.255.255.248"
+     ],
+     "role": "wan",
+     "alias": "ISP-B",
+     "allowaccess": [
+      "ping"
+     ]
+    },
+    {
+     "name": "port1",
+     "type": "physical",
+     "vdom": [
+      "root"
+     ],
+     "status": "up",
+     "ip": [
+      "192.0.2.2",
+      "255.255.255.252"
+     ],
+     "role": "wan",
+     "alias": "transit-dal",
+     "description": "Transit to FW-DAL-CORE"
+    },
+    {
+     "name": "port3",
+     "type": "physical",
+     "vdom": [
+      "root"
+     ],
+     "status": "up",
+     "ip": [
+      "0.0.0.0",
+      "0.0.0.0"
+     ]
+    },
+    {
+     "name": "port4",
+     "type": "physical",
+     "vdom": [
+      "root"
+     ],
+     "status": "up",
+     "ip": [
+      "0.0.0.0",
+      "0.0.0.0"
+     ]
+    },
+    {
+     "name": "lan-sw",
+     "type": "switch",
+     "vdom": [
+      "root"
+     ],
+     "status": "up",
+     "ip": [
+      "10.20.0.1",
+      "255.255.255.0"
+     ],
+     "role": "lan",
+     "member": [
+      "port3",
+      "port4"
+     ],
+     "allowaccess": [
+      "ping",
+      "https"
+     ]
+    },
+    {
+     "name": "vlan200",
+     "type": "vlan",
+     "vdom": [
+      "root"
+     ],
+     "status": "up",
+     "ip": [
+      "10.20.200.1",
+      "255.255.255.0"
+     ],
+     "role": "lan",
+     "interface": [
+      "lan-sw"
+     ],
+     "vlanid": 200,
+     "alias": "guest"
+    },
+    {
+     "name": "port9",
+     "type": "physical",
+     "vdom": [
+      "root"
+     ],
+     "status": "up",
+     "ip": [
+      "0.0.0.0",
+      "0.0.0.0"
+     ]
+    },
+    {
+     "name": "loop0",
+     "type": "loopback",
+     "vdom": [
+      "root"
+     ],
+     "status": "up",
+     "ip": [
+      "10.255.0.2",
+      "255.255.255.255"
+     ]
+    },
+    {
+     "name": "to-dal",
+     "type": "tunnel",
+     "vdom": [
+      "root"
+     ],
+     "status": "up",
+     "ip": [
+      "0.0.0.0",
+      "0.0.0.0"
+     ],
+     "interface": [
+      "wan1"
+     ]
+    },
+    {
+     "name": "to-partner",
+     "type": "tunnel",
+     "vdom": [
+      "root"
+     ],
+     "status": "up",
+     "ip": [
+      "0.0.0.0",
+      "0.0.0.0"
+     ],
+     "interface": [
+      "wan1"
+     ]
+    }
+   ],
+   "ipsec": {
+    "root": [
+     {
+      "name": "to-dal",
+      "type": "static",
+      "interface": [
+       "wan1"
+      ],
+      "remote-gw": "203.0.113.2"
+     },
+     {
+      "name": "to-partner",
+      "type": "static",
+      "interface": [
+       "wan1"
+      ],
+      "remote-gw": "203.0.113.200"
+     }
+    ]
+   },
+   "sdwan": {}
+  },
+  {
+   "record": {
+    "name": "FW-BRANCH-07",
+    "ip": "10.250.0.3",
+    "sn": "FGDEMO0000000003",
+    "platform_str": "FortiGate-60F",
+    "os_ver": 7,
+    "mr": 2,
+    "patch": 11,
+    "conn_status": 1,
+    "conf_status": 2,
+    "db_status": 1,
+    "ha_mode": 0,
+    "mgt_vdom": "root",
+    "vdom": [
+     {
+      "name": "root",
+      "status": "enable"
+     }
+    ],
+    "latitude": "41.8781",
+    "longitude": "-87.6298",
+    "desc": "Branch 07"
+   },
+   "interfaces": [
+    {
+     "name": "wan1",
+     "type": "physical",
+     "vdom": [
+      "root"
+     ],
+     "status": "up",
+     "ip": [
+      "192.0.2.66",
+      "255.255.255.224"
+     ],
+     "role": "wan",
+     "alias": "cable",
+     "mode": "dhcp"
+    },
+    {
+     "name": "wan2",
+     "type": "physical",
+     "vdom": [
+      "root"
+     ],
+     "status": "up",
+     "ip": [
+      "100.64.20.2",
+      "255.255.255.252"
+     ],
+     "role": "wan",
+     "alias": "lte"
+    },
+    {
+     "name": "internal1",
+     "type": "physical",
+     "vdom": [
+      "root"
+     ],
+     "status": "up",
+     "ip": [
+      "0.0.0.0",
+      "0.0.0.0"
+     ]
+    },
+    {
+     "name": "internal2",
+     "type": "physical",
+     "vdom": [
+      "root"
+     ],
+     "status": "up",
+     "ip": [
+      "0.0.0.0",
+      "0.0.0.0"
+     ]
+    },
+    {
+     "name": "internal3",
+     "type": "physical",
+     "vdom": [
+      "root"
+     ],
+     "status": "up",
+     "ip": [
+      "0.0.0.0",
+      "0.0.0.0"
+     ]
+    },
+    {
+     "name": "internal",
+     "type": "hard-switch",
+     "vdom": [
+      "root"
+     ],
+     "status": "up",
+     "ip": [
+      "10.70.0.1",
+      "255.255.255.0"
+     ],
+     "role": "lan",
+     "member": [
+      "internal1",
+      "internal2",
+      "internal3"
+     ],
+     "allowaccess": [
+      "ping",
+      "https",
+      "ssh"
+     ]
+    },
+    {
+     "name": "vlan300",
+     "type": "vlan",
+     "vdom": [
+      "root"
+     ],
+     "status": "up",
+     "ip": [
+      "10.70.30.1",
+      "255.255.255.0"
+     ],
+     "role": "lan",
+     "interface": [
+      "internal"
+     ],
+     "vlanid": 300,
+     "alias": "iot"
+    },
+    {
+     "name": "internal4",
+     "type": "physical",
+     "vdom": [
+      "root"
+     ],
+     "status": "up",
+     "ip": [
+      "0.0.0.0",
+      "0.0.0.0"
+     ]
+    }
+   ],
+   "ipsec": {
+    "root": []
+   },
+   "sdwan": {
+    "root": [
+     {
+      "interface": "wan1",
+      "zone": "virtual-wan-link"
+     },
+     {
+      "interface": "wan2",
+      "zone": "virtual-wan-link"
+     }
+    ]
+   }
+  }
+ ]
+}

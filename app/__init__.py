@@ -22,6 +22,7 @@ _BLUEPRINT_MODULES = [
     "app.routes.backup_routes",
     "app.routes.sync_routes",
     "app.routes.job_routes",
+    "app.routes.network_diagram_routes",
     # "app.routes.my_new_module",  ← add future modules here
 ]
 
@@ -56,6 +57,13 @@ def start_all_schedulers(app: Flask) -> None:
     Flask's debug-mode reloader), since the "should this process run
     schedulers at all" decision is made once, by the caller.
     """
+    if Config.DEMO_MODE:
+        # Demo mode: never start the jobs that send mail or copy files off the box.
+        from app.demo import SKIPPED_SCHEDULERS
+
+        for key in SKIPPED_SCHEDULERS:
+            app.config.setdefault(key, True)
+
     # Inventory first: every other cache reads from it when INVENTORY_CACHE is on.
     if not app.config.get("_INVENTORY_CACHE_STARTED"):
         app.config["_INVENTORY_CACHE_STARTED"] = True
@@ -300,6 +308,17 @@ def create_app(test_config: dict | None = None) -> Flask:
             "and set SSO_ADMIN_GROUP; this standalone client will be removed in a later release."
         )
 
+    if Config.DEMO_MODE:
+        from app import demo
+
+        demo.activate()
+
+        @app.before_request
+        def _demo_read_only():
+            if demo.blocked_write(request.method, request.path, request.endpoint):
+                return jsonify({"error": demo.BLOCKED_MESSAGE}), 403
+            return None
+
     @app.before_request
     def _security_filters():
         ensure_csrf_token()
@@ -402,6 +421,7 @@ def create_app(test_config: dict | None = None) -> Flask:
             "policy_store_enabled": bool(Config.POLICY_STORE),
             "audit_snapshots_enabled": bool(Config.AUDIT_SNAPSHOTS),
             "job_queue_enabled": bool(Config.JOB_QUEUE),
+            "demo_mode": bool(Config.DEMO_MODE),
         }
 
     return app

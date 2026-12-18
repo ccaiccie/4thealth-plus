@@ -88,7 +88,8 @@ def test_never_500_on_llm_error(client):
         for r in (_post(client, Q, {"src": "a", "dst": "b"}), _post(client, S)):
             assert r.status_code == 200
             d = r.get_json()
-            assert d["narrative"] is None and "boom" in d["narrative_error"]
+            assert d["narrative"] is None and "AI request failed" in d["narrative_error"]
+            assert "boom" not in d["narrative_error"]
 
 
 def test_segmentation_computes_report_itself(client):

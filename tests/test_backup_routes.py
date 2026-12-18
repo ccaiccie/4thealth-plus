@@ -62,24 +62,39 @@ def _delete(client, url):
 
 # ── Config endpoints ──────────────────────────────────────────────────────────
 
-def test_get_config_masks_password(client, admin_session, tmp_path, monkeypatch):
+@pytest.fixture
+def no_env_passwords(monkeypatch):
+    monkeypatch.delenv("BACKUP_ZIP_PASSWORD", raising=False)
+    monkeypatch.delenv("BACKUP_REMOTE_PASSWORD", raising=False)
+
+
+_SETTINGS = {
+    "backup_dir": "/var/backups/4thealth",
+    "max_files": 20,
+    "exclude_tls_key": False,
+    "ftp": {"enabled": False, "protocol": "sftp", "host": "",
+            "port": 22, "username": "", "remote_dir": "/"},
+    "jobs": [],
+}
+
+
+def test_get_config_reports_password_sources_not_values(
+    client, admin_session, tmp_path, monkeypatch, no_env_passwords
+):
     import app.backup_engine as engine
     monkeypatch.setattr(engine, "_CONFIG_PATH", tmp_path / "backup_config.json")
-    engine.save_config({
-        "password": "supersecret",
-        "backup_dir": "/var/backups/4thealth",
-        "max_files": 20,
-        "exclude_tls_key": False,
-        "ftp": {"enabled": False, "protocol": "sftp", "host": "",
-                "port": 22, "username": "", "password": "", "remote_dir": "/"},
-        "jobs": [],
-    })
+    monkeypatch.setenv("BACKUP_ZIP_PASSWORD", "supersecret")
+    engine.save_config(dict(_SETTINGS))
 
     resp = client.get("/admin/api/backup/config")
     assert resp.status_code == 200
     data = resp.get_json()
-    assert data["password"] == "••••••"
+    assert "password" not in data
+    assert "password" not in data["ftp"]
+    assert data["passwords"] == {"zip": "env", "remote": "missing"}
+    assert data["password_env"]["zip"] == "BACKUP_ZIP_PASSWORD"
     assert data["backup_dir"] == "/var/backups/4thealth"
+    assert "supersecret" not in resp.get_data(as_text=True)
 
 
 def test_get_config_requires_admin(client):
@@ -87,9 +102,12 @@ def test_get_config_requires_admin(client):
     assert resp.status_code in (302, 401, 403)
 
 
-def test_put_config_saves(client, admin_session, tmp_path, monkeypatch):
+def test_put_config_saves_settings_and_ignores_passwords(
+    client, admin_session, tmp_path, monkeypatch, no_env_passwords
+):
     import app.backup_engine as engine
-    monkeypatch.setattr(engine, "_CONFIG_PATH", tmp_path / "backup_config.json")
+    path = tmp_path / "backup_config.json"
+    monkeypatch.setattr(engine, "_CONFIG_PATH", path)
 
     payload = {
         "password": "newpassword",
@@ -97,54 +115,30 @@ def test_put_config_saves(client, admin_session, tmp_path, monkeypatch):
         "max_files": 20,
         "exclude_tls_key": True,
         "ftp": {"enabled": False, "protocol": "sftp", "host": "",
-                "port": 22, "username": "", "password": "", "remote_dir": "/"},
+                "port": 22, "username": "", "password": "ftp-secret", "remote_dir": "/"},
     }
     resp = _put(client, "/admin/api/backup/config", payload)
     assert resp.status_code == 200
 
-    cfg = engine.load_config()
-    assert cfg["exclude_tls_key"] is True
-    assert cfg["password"] == "newpassword"
+    assert engine.load_config()["exclude_tls_key"] is True
+    on_disk = path.read_text()
+    assert "newpassword" not in on_disk
+    assert "ftp-secret" not in on_disk
 
 
-def test_put_config_rejects_empty_password(client, admin_session, tmp_path, monkeypatch):
+def test_put_config_refused_while_password_only_in_file(
+    client, admin_session, tmp_path, monkeypatch, no_env_passwords
+):
+    """An older install's file password isn't silently dropped by a save."""
     import app.backup_engine as engine
-    monkeypatch.setattr(engine, "_CONFIG_PATH", tmp_path / "backup_config.json")
+    path = tmp_path / "backup_config.json"
+    monkeypatch.setattr(engine, "_CONFIG_PATH", path)
+    path.write_text(json.dumps({**_SETTINGS, "password": "legacy"}))
 
-    payload = {"password": "", "backup_dir": "/var/backups/4thealth",
-               "max_files": 20, "exclude_tls_key": False,
-               "ftp": {"enabled": False, "protocol": "sftp", "host": "",
-                       "port": 22, "username": "", "password": "", "remote_dir": "/"}}
-    resp = _put(client, "/admin/api/backup/config", payload)
+    resp = _put(client, "/admin/api/backup/config", {"max_files": 30})
     assert resp.status_code == 400
-
-
-def test_password_mask_preserved_on_put(client, admin_session, tmp_path, monkeypatch):
-    """PUT with mask placeholder preserves the stored password."""
-    import app.backup_engine as engine
-    monkeypatch.setattr(engine, "_CONFIG_PATH", tmp_path / "backup_config.json")
-    engine.save_config({
-        "password": "original_secret",
-        "backup_dir": "/var/backups/4thealth",
-        "max_files": 20,
-        "exclude_tls_key": False,
-        "ftp": {"enabled": False, "protocol": "sftp", "host": "",
-                "port": 22, "username": "", "password": "", "remote_dir": "/"},
-        "jobs": [],
-    })
-    payload = {
-        "password": "••••••",   # mask placeholder — must not overwrite
-        "backup_dir": "/var/backups/4thealth",
-        "max_files": 30,
-        "exclude_tls_key": False,
-        "ftp": {"enabled": False, "protocol": "sftp", "host": "",
-                "port": 22, "username": "", "password": "••••••", "remote_dir": "/"},
-    }
-    resp = _put(client, "/admin/api/backup/config", payload)
-    assert resp.status_code == 200
-    cfg = engine.load_config()
-    assert cfg["password"] == "original_secret"
-    assert cfg["max_files"] == 30
+    assert "migrate_backup_passwords" in resp.get_json()["error"]
+    assert json.loads(path.read_text())["password"] == "legacy"
 
 
 # ── run-now endpoint ──────────────────────────────────────────────────────────
@@ -170,14 +164,32 @@ def test_run_now_returns_zip_download(client, admin_session, tmp_path, monkeypat
     assert resp.data == b"PK\x03\x04fake"
 
 
-def test_run_now_requires_password_configured(client, admin_session, tmp_path, monkeypatch):
+def test_run_now_requires_password_configured(
+    client, admin_session, tmp_path, monkeypatch, no_env_passwords
+):
     import app.backup_engine as engine
     monkeypatch.setattr(engine, "_CONFIG_PATH", tmp_path / "backup_config.json")
-    # No config saved — load_config() returns default with empty password
+    # No config saved and nothing in the environment
 
     resp = _post(client, "/admin/api/backup/run-now")
     assert resp.status_code == 400
-    assert "password" in resp.get_json().get("error", "").lower()
+    assert "BACKUP_ZIP_PASSWORD" in resp.get_json().get("error", "")
+
+
+def test_ftp_test_uses_env_password_not_request(
+    client, admin_session, tmp_path, monkeypatch, no_env_passwords
+):
+    import app.backup_engine as engine
+    monkeypatch.setattr(engine, "_CONFIG_PATH", tmp_path / "backup_config.json")
+    monkeypatch.setenv("BACKUP_REMOTE_PASSWORD", "from-env")
+    with mock.patch("app.routes.backup_routes.backup_scheduler.test_connection",
+                    return_value={"success": True, "message": "Connected"}) as tc:
+        _post(client, "/admin/api/backup/ftp/test",
+              {"protocol": "sftp", "host": "backup.example.com", "port": 22,
+               "username": "u", "password": "typed", "remote_dir": "/"})
+    sent = tc.call_args.args[0]
+    assert sent["password"] == "from-env"
+    assert sent["host"] == "backup.example.com"
 
 
 # ── FTP test connection ───────────────────────────────────────────────────────

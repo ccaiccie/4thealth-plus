@@ -4,6 +4,36 @@ All notable changes to 4THealth+ are documented in this file.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-17
+
+### Documentation
+- **Changed:** README now lists FortiManager **8.0.x** as tested (8.0.3 verified against a lab FortiManager) beside 7.4.x and 7.6.x, and shows an illustrative Network Diagram image (`docs/screenshots/network-diagram-example.svg`, fictional names and addresses). `docs/features.md` and `docs/network-diagram.md` gained the Network Diagram section and the same image.
+
+### FortiManager 8.0 compatibility
+- **Fixed:** FMG CPU/memory (Infrastructure page, non-SNMP path) on FortiManager 8.0.3. `/sys/resource/performance` and `/sys/resource/usage` answer -11 even for a Super_User token; `get_performance()` now falls back to `/cli/global/system/performance` and the parsers read its shape. `/sys/audit-log` (Change Control) is still refused on 8.0.3 and has no replacement yet.
+
+### Network Diagram (phase 1: FMG config)
+- **Added: Network Diagram tab** (`network_diagram`). Pick an ADOM and up to 12 firewalls and see them as a topology: ports, aggregates, VLANs and VDOMs with host IP and network, SD-WAN zone brackets, and lines for shared `/30` or WAN networks, IPsec tunnels (both directions drawn as one) and VDOM links. Unpicked firewalls that link to a picked one are drawn as peers; tunnels to other gateways and dial-up tunnels as stubs; a generic cloud sits between firewalls with no link found. Click to highlight and see details, zoom, pan, **Hide IPs**, **Show unaddressed**. See [docs/network-diagram.md](docs/network-diagram.md).
+- **Reads FortiManager's device database** (`/pm/config/device/...`), so offline firewalls still draw; falls back to the proxy and marks the card when that read fails. Out-of-sync firewalls are flagged. New client calls `get_device_db_interfaces`, `get_device_db_ipsec_phase1`, `get_device_db_sdwan_members`, and a matching **API Self-Test** check.
+- **Added: `NETWORK_DIAGRAM_FOOTER`.** Every drawing carries a BCSI / CIP-011 handling footer; set this to use your own wording.
+- **Demo mode:** three diagram firewalls in `Ent-1` (`FW-DAL-CORE`, `FW-MSP-EDGE`, `FW-BRANCH-07`) with aggregates, VLANs, an HA pair, two VDOMs, SD-WAN and IPsec; `demo-viewer` gets the tab.
+- **Not yet:** the **Live** link-state button and **Export** (HTML, PDF, print) are shown but off until phases 2 and 3. The details panel shows a summary card; the full live health card comes with phase 2.
+
+### Security fixes from code scanning (CodeQL)
+- **Changed (action needed): SFTP/SCP backup transfers now check the server's SSH host key.** They used to accept any key, so a backup and the server password could be sent to an impostor server. Keys come from the system `known_hosts` and the app's `ssh_known_hosts` file (`BACKUP_SSH_KNOWN_HOSTS`); an unknown or changed key is refused and **Test connection** says how to add it. Add the key of each existing SFTP/SCP target after upgrading, or its transfers will fail. Steps in `docs/backup.md`. FTP is unchanged.
+- **Changed (action needed): backup passwords moved from `backup_config.json` to `.env`.** The ZIP encryption password and the FTP/SFTP/SCP server password were stored as plain text in `backup_config.json`. They are now `BACKUP_ZIP_PASSWORD` and `BACKUP_REMOTE_PASSWORD` in `.env`; the Backup tab shows whether each is set and no longer shows or accepts the values. Existing installs keep working with the old saved values, but the Backup tab warns and won't save settings until they are moved: run `python scripts/migrate_backup_passwords.py` (try `--dry-run` first), then restart. Steps in `docs/backup.md`.
+- **Fixed: error text no longer reaches the browser.** About 75 places returned an exception's own text (`str(exc)`) in a JSON response or page, which can show file paths, host names or library internals. They now use `app/errors.py`: messages this app writes on purpose (bad input, missing setup, FortiManager status codes, AI setup problems) are still shown; anything unexpected is logged with its detail and the user sees a fixed sentence ending "Details are in the server log." Connection tests (SMTP, FTP/SFTP, 4tLog, FortiManager self-test, alert test emails) now say what kind of failure it was (name lookup, refused, timed out, TLS, sign-in) instead of the library's message. AI provider errors name the error type only.
+- **Fixed: open redirect after sign-in.** A `next` link such as `/\evil.example` passed the check and browsers treat the backslash as a slash, so sign-in could forward to another site. Backslashes are removed and the target is rebuilt as a path on this site.
+- **Fixed: Config-Delta preview task ids** from the URL are checked as UUIDs before a file path is built from them.
+- **Fixed: slow regular expression** in the Rule Planner's protocol-list parsing (`tcp, udp and sctp`); a long run of spaces could make it backtrack for a long time.
+- **Changed: the `CI` and `sensitive-string-check` workflows run with read-only repository access** (`permissions: contents: read`).
+- **Not changed, by design:** RADIUS still uses MD5 because RFC 2865 requires it for password hiding, and a test that checks text with `in` is not URL handling.
+
+### Demo mode
+- **Added: demo mode (`DEMO_MODE=true`).** Runs the whole app on a built-in synthetic FortiManager (3 ADOMs, 24 FortiGates, policy packages and objects for the fictional Gatecrest Labs) with no `.env`, users or real FortiManager. Two sign-ins are seeded: `demo-admin` and `demo-viewer` (two ADOMs, five tabs), password `gatecrest-demo`. A banner shows on every page. See [docs/demo-mode.md](docs/demo-mode.md).
+- **Guard rails:** the FortiManager client refuses any host not ending in `.demo.invalid`; the demo FortiManager answers reads only and refuses `set`/`add`/`update`/`delete`/install calls; Admin, Zone Policy, backup/restore, 4tSuite and PSIRT writes return HTTP 403; email, FTP/SFTP copies, the 4tLog lookup, AI Assist, SNMP and RADIUS are off, and the schedulers that send mail or copy files are not started. Users, groups and settings come from `app/demo_data/`; anything the app writes goes to a git-ignored `.demo-data/` folder. Pinned by `tests/test_demo_mode.py`.
+- This is phase 0 of the Network Diagram tab plan, so the diagram can be shown in demo mode.
+
 ## [0.2.0] - 2026-12-17
 
 ### Network Lookup (ported from web/4thealth) with a cache

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from app.app_logger import app_log
 from app.config import Config
 from app.llm.base import LLMError, LLMProvider
 
@@ -63,7 +64,12 @@ class ClaudeProvider(LLMProvider):
                 user=user,
                 error=str(exc),
             )
-            raise LLMError(f"Claude API call failed: {exc}") from exc
+            app_log(
+                "ERROR", "llm", f"Claude API call failed: {type(exc).__name__}: {exc}"
+            )
+            raise LLMError(
+                f"Claude API call failed ({type(exc).__name__}). Details are in the server log."
+            ) from exc
 
         # Usage/cost tracking is best-effort and isolated from the call's
         # success/failure — a malformed usage object must never turn an

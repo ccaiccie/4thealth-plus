@@ -11,6 +11,7 @@ import datetime
 import fcntl
 import ftplib
 import json
+import os
 import tempfile
 import threading
 import uuid
@@ -57,7 +58,7 @@ def _validate_job_fields(data: dict) -> None:
 def _load_cfg() -> dict:
     """Load the full backup_config.json, respecting _CONFIG_PATH (monkeypatchable)."""
     if not _CONFIG_PATH.exists():
-        return backup_engine.load_config()
+        return backup_engine.load_settings()
     try:
         with open(_CONFIG_PATH) as f:
             data = json.load(f)
@@ -70,7 +71,7 @@ def _load_cfg() -> dict:
             merged["ftp"] = {**_DEFAULT_CONFIG["ftp"], **data["ftp"]}
         return merged
     except Exception:
-        return backup_engine.load_config()
+        return backup_engine.load_settings()
 
 
 def _save_cfg(cfg: dict) -> None:
@@ -183,8 +184,70 @@ def get_job_status(job_id: str) -> dict:
 # ── FTP/SFTP transfer ─────────────────────────────────────────────────────────
 
 
+_REPO_ROOT = Path(__file__).parent.parent
+# Host keys the app trusts for SFTP/SCP backup targets, in OpenSSH known_hosts
+# format. Add a server with: ssh-keyscan -p <port> <host> >> ssh_known_hosts
+# (and check the fingerprint against the server before trusting it).
+_KNOWN_HOSTS_DEFAULT = _REPO_ROOT / "ssh_known_hosts"
+
+
+def _known_hosts_path() -> Path:
+    return Path(os.environ.get("BACKUP_SSH_KNOWN_HOSTS") or _KNOWN_HOSTS_DEFAULT)
+
+
+def _ssh_client() -> paramiko.SSHClient:
+    """An SSH client that only connects to servers whose host key is known.
+
+    Keys come from the system known_hosts and the app's own file
+    (``BACKUP_SSH_KNOWN_HOSTS``, default ``ssh_known_hosts`` in the project
+    root). An unknown or changed key is refused, so a backup is never sent to
+    an impostor server.
+    """
+    client = paramiko.SSHClient()
+    try:
+        client.load_system_host_keys()
+    except (OSError, paramiko.SSHException):
+        pass
+    path = _known_hosts_path()
+    if path.is_file():
+        client.load_host_keys(str(path))
+    client.set_missing_host_key_policy(paramiko.RejectPolicy())
+    return client
+
+
+def _unknown_host_message(host: str, port: int) -> str:
+    return (
+        f"SSH host key for {host}:{port} is not trusted. Add it to "
+        f"{_known_hosts_path()} (for example: ssh-keyscan -p {port} {host}) "
+        "after checking its fingerprint with the server's owner."
+    )
+
+
+def _ssh_connect(
+    host: str, port: int, username: str, password: str, timeout: int
+) -> paramiko.SSHClient:
+    """Connect with host-key checking; closes the client if connecting fails."""
+    client = _ssh_client()
+    try:
+        client.connect(
+            host, port=port, username=username, password=password, timeout=timeout
+        )
+    except paramiko.SSHException as exc:
+        client.close()
+        if "not found in known_hosts" in str(exc):
+            raise paramiko.SSHException(_unknown_host_message(host, port)) from exc
+        raise
+    except Exception:
+        client.close()
+        raise
+    return client
+
+
 def transfer_file(ftp_cfg: dict, local_path: Path, filename: str) -> None:
     """Transfer local_path to the remote server.  Raises on any failure."""
+    from app.demo import refuse_outbound
+
+    refuse_outbound("FTP/SFTP backup transfer")
     protocol = ftp_cfg.get("protocol", "sftp")
     host = ftp_cfg["host"]
     port = int(ftp_cfg.get("port", 22))
@@ -193,11 +256,7 @@ def transfer_file(ftp_cfg: dict, local_path: Path, filename: str) -> None:
     remote_dir = ftp_cfg.get("remote_dir", "/").rstrip("/")
 
     if protocol == "sftp":
-        client = paramiko.SSHClient()
-        client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
-        client.connect(
-            host, port=port, username=username, password=password, timeout=30
-        )
+        client = _ssh_connect(host, port, username, password, timeout=30)
         try:
             sftp = client.open_sftp()
             sftp.put(str(local_path), f"{remote_dir}/{filename}")
@@ -207,11 +266,7 @@ def transfer_file(ftp_cfg: dict, local_path: Path, filename: str) -> None:
     elif protocol == "scp":
         from scp import SCPClient
 
-        client = paramiko.SSHClient()
-        client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
-        client.connect(
-            host, port=port, username=username, password=password, timeout=30
-        )
+        client = _ssh_connect(host, port, username, password, timeout=30)
         try:
             with SCPClient(client.get_transport()) as scp_client:
                 scp_client.put(str(local_path), f"{remote_dir}/{filename}")
@@ -229,6 +284,10 @@ def transfer_file(ftp_cfg: dict, local_path: Path, filename: str) -> None:
 
 def test_connection(ftp_cfg: dict) -> dict:
     """Probe the FTP/SFTP server.  Returns {success: bool, message: str}; never raises."""
+    from app.demo import enabled as demo_enabled
+
+    if demo_enabled():
+        return {"success": False, "message": "Demo mode: FTP/SFTP is disabled."}
     try:
         protocol = ftp_cfg.get("protocol", "sftp")
         host = ftp_cfg.get("host", "")
@@ -238,12 +297,20 @@ def test_connection(ftp_cfg: dict) -> dict:
         if not host:
             return {"success": False, "message": "Host is required"}
         if protocol in ("sftp", "scp"):
-            client = paramiko.SSHClient()
-            client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
-            client.connect(
-                host, port=port, username=username, password=password, timeout=10
-            )
-            client.close()
+            client = _ssh_client()
+            try:
+                client.connect(
+                    host, port=port, username=username, password=password, timeout=10
+                )
+            except paramiko.SSHException as exc:
+                if "not found in known_hosts" in str(exc):
+                    return {
+                        "success": False,
+                        "message": _unknown_host_message(host, port),
+                    }
+                raise
+            finally:
+                client.close()
         else:
             with ftplib.FTP() as ftp:
                 ftp.connect(host, port, timeout=10)
@@ -253,7 +320,9 @@ def test_connection(ftp_cfg: dict) -> dict:
             "message": f"Connected to {host}:{port} via {protocol.upper()}",
         }
     except Exception as exc:
-        return {"success": False, "message": str(exc)}
+        from app.errors import connection_error
+
+        return {"success": False, "message": connection_error("backup", exc)}
 
 
 # ── Run history ───────────────────────────────────────────────────────────────
@@ -333,6 +402,8 @@ def _execute_job(job_id: str) -> None:
             f"Running scheduled backup job: {job.get('name')}",
         )
 
+        # Passwords come from .env (or, before migration, the file).
+        cfg = backup_engine.with_secrets(cfg)
         path, filename = backup_engine.create_backup(cfg)
 
         transferred: bool | None = None

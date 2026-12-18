@@ -29,6 +29,7 @@ from app import (
 from app import policies as policy_facade
 from app.config import Config
 from app.decorators import check_adom_access, tab_required
+from app.errors import ai_error, device_error, public_message
 from app.fmg_client import FMGError
 from app.fmg_helpers import make_client
 from app.hygiene import CHECKS, _action, _status, find_unused_objects, run_checks
@@ -725,7 +726,7 @@ def hygiene_rule_lookup(adom: str):
             else None,
         )
     except ValueError as exc:
-        return jsonify({"error": str(exc)}), 400
+        return jsonify({"error": public_message(exc)}), 400
 
     try:
         result = rule_lookup.search(
@@ -833,9 +834,9 @@ def hygiene_rule_lookup_parse():
     try:
         fields = parse_nl_query(data["text"], user=session.get("user"))
     except ValueError as exc:
-        return jsonify({"error": str(exc)}), 400
+        return jsonify({"error": public_message(exc)}), 400
     except LLMError as exc:
-        return jsonify({"error": f"AI request failed: {exc}"}), 502
+        return jsonify({"error": ai_error("hygiene.rule_lookup", exc)}), 502
     except Exception:
         return jsonify({"error": "AI request failed"}), 502
     return jsonify(fields)
@@ -1357,7 +1358,7 @@ def hygiene_network_lookup(adom: str):
     try:
         query, warnings = network_lookup.parse_network(data.get("network"))
     except ValueError as exc:
-        return jsonify({"error": str(exc)}), 400
+        return jsonify({"error": public_message(exc)}), 400
 
     use_cache = network_lookup_data.cache_enabled() and data.get("live") is not True
 
@@ -1642,7 +1643,7 @@ def hygiene_explain_finding():
     try:
         narrative = explain_finding(finding, user=session.get("user"))
     except Exception as exc:
-        narrative_error = str(exc)
+        narrative_error = ai_error("hygiene.explain", exc)
 
     return jsonify({"narrative": narrative, "narrative_error": narrative_error})
 
@@ -1923,7 +1924,7 @@ def _hygiene_for_pkg(
             "findings": [],
             "unused_objects": None,
             "policy_count": 0,
-            "error": str(exc),
+            "error": device_error("hygiene", "Package check failed", exc),
         }
 
 

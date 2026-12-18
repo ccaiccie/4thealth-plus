@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import requests
 
+from app.app_logger import app_log
 from app.config import Config
 from app.llm.base import LLMError, LLMProvider
 
@@ -58,7 +59,12 @@ class OllamaProvider(LLMProvider):
                 user=user,
                 error=str(exc),
             )
-            raise LLMError(f"Ollama API call failed: {exc}") from exc
+            app_log(
+                "ERROR", "llm", f"Ollama API call failed: {type(exc).__name__}: {exc}"
+            )
+            raise LLMError(
+                f"Ollama API call failed ({type(exc).__name__}). Details are in the server log."
+            ) from exc
 
         try:
             input_tokens = int(data.get("prompt_eval_count", 0) or 0)

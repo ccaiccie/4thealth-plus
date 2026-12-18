@@ -74,6 +74,17 @@ production environment.
 SNMPv3 privacy (AES) requires the `cryptography` package — without it, `pysnmp` fails silently
 with `Ciphering services not available` on every request needing `authPriv`.
 
+## Demo mode
+
+`DEMO_MODE=true python wsgi.py` runs on the in-process synthetic FortiManager
+(`app/demo_fmg.py`, a read-only `SyntheticFMG`) with seeds from `app/demo_data/`
+(sign in as `demo-admin` or `demo-viewer`, password `gatecrest-demo`). Guard rails live
+in `app/demo.py` and are pinned by `tests/test_demo_mode.py`: demo mode must never reach a
+real FortiManager, never send mail, files or AI requests out, and never write
+configuration. A new outbound client calls `demo.refuse_outbound()`; a new JSON/SQLite
+store goes in `_RUNTIME` (runtime writes land in git-ignored `.demo-data/`); a new admin
+write route outside `_BLOCKED_PREFIXES` gets added there. See `docs/demo-mode.md`.
+
 ## User management
 
 ```bash
@@ -733,6 +744,16 @@ Runtime data file (gitignored). Copy from a known-good source or build from scra
 4. Generate TLS certs: `openssl req -x509 -newkey rsa:2048 -keyout certs/key.pem -out certs/cert.pem -days 365 -nodes`
 5. Run: `gunicorn --workers 2 --threads 4 --worker-class gthread --bind 0.0.0.0:5443 wsgi:app`
 
+### Network Diagram tab
+
+Phase 1 (FMG config) of the Network Diagram plan; user guide in `docs/network-diagram.md`. Tab key `network_diagram`.
+
+- `app/network_diagram.py` — pure engine: `normalize_interface`, `normalize_phase1`, `build_graph(adom, selected, others, mode=, generated=, warnings=)`. Subnet links need exact network equality across firewalls, at least one picked end, and a prefix of /30 or longer or every end role `wan` (larger shared LANs only warn). IPsec links match remote-gw to another firewall's interface IP and merge both directions; unmatched tunnels become stubs (`dialup` for dynamic). vdom-link pairs `<name>0`/`<name>1` become links. Peers are unpicked firewalls at a link end, drawn with only their linked ports. Clouds sit between consecutive unconnected components. Selection order is kept.
+- `app/network_diagram_data.py` — `collect_config(adom, names, devices)`: thread pool (`WORKERS=8`), device-DB reads (`FMGClient.get_device_db_interfaces` / `get_device_db_ipsec_phase1` / `get_device_db_sdwan_members`, all `verbose: 1`) with proxy fallback (`source: "device"`) and `error: "unreadable"` when both fail; `MAX_SELECTED=12`, `PEER_SCAN_LIMIT=60`; unknown names raise `UnknownDevices`.
+- `app/routes/network_diagram_routes.py` — page `/network-diagram`, `GET /api/diagram/adoms`, `GET /api/diagram/adoms/<adom>/devices`, `POST /api/diagram/adoms/<adom>/build` (`mode: "live"` is 400 until phase 2).
+- `app/static/js/network_diagram.js` — plain-SVG layout and drawing (IDs `nd*`, CSS `.nd-*` in `style.css`); Hide IPs is client-side only. Footer text from `NETWORK_DIAGRAM_FOOTER`.
+- Demo: `app/demo_data/network_diagram.json` (FMG device-DB shape) feeds three extra `Ent-1` firewalls in `app/demo_fmg.py`, which answers both the device-DB and proxy reads for them from the same seed.
+
 ### Map tab (Beta)
 
 `GET /map` → `map.html` + `map.js`
@@ -1062,7 +1083,27 @@ backend changes.
 the `scp` PyPI package (`SCPClient`) over the same `paramiko` SSH transport
 as SFTP; default port 22, same field set as SFTP (host/port/username/
 password/remote dir) — no new form fields. The FTP-plaintext warning banner
-only shows for `protocol === 'ftp'`.
+only shows for `protocol === 'ftp'`. SFTP/SCP connect through `_ssh_client()`,
+which loads the system `known_hosts` plus `BACKUP_SSH_KNOWN_HOSTS` (default
+`ssh_known_hosts`) and uses `RejectPolicy`: never switch back to
+`AutoAddPolicy`/`WarningPolicy`.
+Backup passwords come only from `.env` (`BACKUP_ZIP_PASSWORD`,
+`BACKUP_REMOTE_PASSWORD`) via `backup_engine.load_config()` /
+`with_secrets()`; `save_config()` strips them and the config API never
+returns or accepts them. Values an older version left in
+`backup_config.json` are a read-only fallback until
+`scripts/migrate_backup_passwords.py` moves them. Never write a password
+back to that file.
+
+**Error messages in responses** (`app/errors.py`) — never put `str(exc)` or
+`f"...{exc}"` into a JSON response, page or stored record a user can read:
+CodeQL flags it (`py/stack-trace-exposure`) and it can leak paths, hosts or
+keys. Use `public_message(exc)` for errors this app raises on purpose
+(`ValueError`, `KeyError`, `RuntimeError` from config checks, `LLMError`,
+`FMGError`), `internal_error(component, "Fixed sentence", exc)` for anything
+unexpected (logs the detail, returns the sentence), `connection_error()` for
+SMTP/FTP/SFTP/HTTP connection tests (maps the failure type to a fixed message),
+`ai_error()` for AI narration and `device_error()` for one device in a bulk run.
 
 ## Scale foundations (1,000+ FortiGates)
 

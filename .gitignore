@@ -100,3 +100,11 @@ graphify-out/
 data/
 *.db-wal
 *.db-shm
+
+# SSH host keys trusted for SFTP/SCP backup targets (site-specific)
+ssh_known_hosts
+
+# Demo mode runtime files (DEMO_MODE=true)
+.demo-data/
+# Demo seeds are synthetic and committed on purpose
+!app/demo_data/*.json

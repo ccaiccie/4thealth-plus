@@ -214,5 +214,9 @@ def build_briefing(
     try:
         llm_payload, _deltas = narration_input(payload, previous)
     except Exception as exc:
-        return None, str(exc)
+        from app.errors import internal_error
+
+        return None, internal_error(
+            "executive_briefing", "Could not prepare the briefing data", exc
+        )
     return safe_narrate(SYSTEM_PROMPT, llm_payload, feature=FEATURE, user=user)

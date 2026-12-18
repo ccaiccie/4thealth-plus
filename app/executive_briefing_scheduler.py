@@ -325,8 +325,16 @@ def run_briefing(user: str | None = None) -> dict:
         _append_run(record, last_payload=slim)
         app_log("INFO", "executive_briefing", f"Executive briefing sent to={email}")
     except Exception as exc:
+        from app.errors import connection_error, public_message
+
         record["status"] = "error"
-        record["error"] = str(exc)
+        # RuntimeError is raised by this app (no recipients, SMTP not set up);
+        # anything else (SMTP/network/AI) gets a fixed message, details logged.
+        record["error"] = (
+            public_message(exc)
+            if isinstance(exc, RuntimeError)
+            else connection_error("executive_briefing", exc)
+        )
         try:
             _append_run(record)
         except Exception:

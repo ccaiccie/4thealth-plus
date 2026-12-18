@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from app.app_logger import app_log
 from app.config import Config
 from app.llm.base import LLMError, LLMProvider
 
@@ -61,7 +62,12 @@ class CodexProvider(LLMProvider):
                 user=user,
                 error=str(exc),
             )
-            raise LLMError(f"OpenAI API call failed: {exc}") from exc
+            app_log(
+                "ERROR", "llm", f"OpenAI API call failed: {type(exc).__name__}: {exc}"
+            )
+            raise LLMError(
+                f"OpenAI API call failed ({type(exc).__name__}). Details are in the server log."
+            ) from exc
 
         try:
             input_tokens = int(getattr(response.usage, "prompt_tokens", 0) or 0)

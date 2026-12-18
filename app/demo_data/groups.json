@@ -1,0 +1,20 @@
+{
+  "demo-viewers": {
+    "members": [
+      "demo-viewer"
+    ],
+    "allowed_tabs": [
+      "dashboard",
+      "firewalls",
+      "versions",
+      "map_view",
+      "rule_hygiene",
+      "network_diagram"
+    ],
+    "adom_restrict": true,
+    "allowed_adoms": [
+      "Ent-1",
+      "Ent-2"
+    ]
+  }
+}
