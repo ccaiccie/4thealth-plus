@@ -1,5 +1,5 @@
 {
- "_comment": "Demo firewalls for the Network Diagram tab, added to ADOM Ent-1 by app/demo_fmg.py. FortiManager device database shape. Addresses are RFC 5737, RFC 6598 and RFC 1918 ranges; names and serials are made up.",
+ "_comment": "Demo firewalls for the Network Diagram tab, added to ADOM Ent-1 by app/demo_fmg.py. FortiManager device database shape. Addresses are RFC 5737, RFC 6598 and RFC 1918 ranges; names and serials are made up. live_down lists ports reported link-down in Live mode; tunnels_down and dialup_clients shape the synthetic IPsec monitor answer.",
  "adom": "Ent-1",
  "devices": [
   {
@@ -338,7 +338,12 @@
      }
     ]
    },
-   "sdwan": {}
+   "sdwan": {},
+   "live_down": [],
+   "tunnels_down": [],
+   "dialup_clients": {
+    "remote-users": 2
+   }
   },
   {
    "record": {
@@ -535,7 +540,14 @@
      }
     ]
    },
-   "sdwan": {}
+   "sdwan": {},
+   "live_down": [
+    "port1"
+   ],
+   "tunnels_down": [
+    "to-partner"
+   ],
+   "dialup_clients": {}
   },
   {
    "record": {
@@ -695,7 +707,12 @@
       "zone": "virtual-wan-link"
      }
     ]
-   }
+   },
+   "live_down": [
+    "wan2"
+   ],
+   "tunnels_down": [],
+   "dialup_clients": {}
   }
  ]
 }

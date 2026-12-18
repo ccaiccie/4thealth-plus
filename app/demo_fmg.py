@@ -179,6 +179,8 @@ class DemoFMG(SyntheticFMG):
             return self._per_vdom(dev, all_vdoms, _demo_routes)
         if dev is not None and path == "/api/v2/monitor/system/interface":
             return self._per_vdom(dev, all_vdoms, _demo_link_status)
+        if entry is not None and path == "/api/v2/monitor/vpn/ipsec":
+            return self._per_vdom(dev, all_vdoms, lambda v: _ipsec_status(entry, v))
         if dev is not None and path == "/api/v2/monitor/vpn/ipsec":
             return []
         return super()._proxy_payload(adom, device, resource)
@@ -300,7 +302,8 @@ def _link_status(entry: dict, vdom: str) -> dict:
             "alias": iface.get("alias", ""),
             "ip": str(addr.ip),
             "mask": addr.network.prefixlen,
-            "link": iface.get("status", "up") == "up",
+            "link": iface.get("status", "up") == "up"
+            and iface["name"] not in entry.get("live_down", []),
             "speed": 1000,
             "duplex": 1,
             "tx_packets": 0,
@@ -311,6 +314,39 @@ def _link_status(entry: dict, vdom: str) -> dict:
             "rx_errors": 0,
         }
     return out
+
+
+def _ipsec_status(entry: dict, vdom: str) -> list[dict]:
+    """Synthetic ``monitor/vpn/ipsec`` rows: static tunnels up unless listed in
+    ``tunnels_down``; each dial-up server gets ``dialup_clients`` child rows."""
+    down = set(entry.get("tunnels_down", []))
+    clients = entry.get("dialup_clients", {})
+    rows = []
+    for p1 in entry.get("ipsec", {}).get(vdom, []):
+        name = p1["name"]
+        if p1.get("type") == "dynamic":
+            for k in range(int(clients.get(name, 0))):
+                rows.append(
+                    {
+                        "name": f"{name}_{k}",
+                        "parent": name,
+                        "type": "dialup",
+                        "vdom": vdom,
+                        "proxyid": [{"p2name": name, "status": "up"}],
+                    }
+                )
+            continue
+        status = "down" if name in down else "up"
+        rows.append(
+            {
+                "name": name,
+                "type": "automatic",
+                "vdom": vdom,
+                "rgwy": p1.get("remote-gw", ""),
+                "proxyid": [{"p2name": name, "status": status}],
+            }
+        )
+    return rows
 
 
 def _connected_routes(entry: dict, vdom: str) -> list[dict]:

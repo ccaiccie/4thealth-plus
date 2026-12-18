@@ -28,7 +28,7 @@
 
   <div class="nd-seg" role="group" aria-label="Data source">
     <button type="button" class="btn btn-sm nd-seg-btn active" id="ndModeConfig" aria-pressed="true">FMG config</button>
-    <button type="button" class="btn btn-sm nd-seg-btn" id="ndModeLive" aria-pressed="false" disabled title="Live link status comes in a later release">Live</button>
+    <button type="button" class="btn btn-sm nd-seg-btn" id="ndModeLive" aria-pressed="false" title="Color ports, links and tunnels by their live state, read through FortiManager">Live</button>
   </div>
 
   <button type="button" class="btn btn-primary btn-sm" id="ndDraw" disabled>Draw</button>
@@ -62,6 +62,9 @@
   <span><svg width="34" height="10" aria-hidden="true"><line x1="2" y1="5" x2="32" y2="5" class="nd-link-ipsec"/></svg> IPsec tunnel</span>
   <span><svg width="34" height="10" aria-hidden="true"><line x1="2" y1="5" x2="32" y2="5" class="nd-link-vdom"/></svg> VDOM link</span>
   <span><svg width="34" height="10" aria-hidden="true"><line x1="2" y1="5" x2="32" y2="5" class="nd-stub-line"/></svg> tunnel to a gateway not in this ADOM</span>
+  <span class="nd-legend-live"><svg width="34" height="10" aria-hidden="true"><line x1="2" y1="5" x2="32" y2="5" class="nd-link-subnet nd-status-up"/></svg> up</span>
+  <span class="nd-legend-live"><svg width="34" height="10" aria-hidden="true"><line x1="2" y1="5" x2="32" y2="5" class="nd-link-subnet nd-status-down"/></svg> down</span>
+  <span class="nd-legend-live"><svg width="14" height="10" aria-hidden="true"><circle cx="7" cy="5" r="4" class="nd-live-dot" /></svg> not reported or admin down</span>
 </div>
 
 <div class="nd-footer" id="ndFooter">{{ footer }}</div>
@@ -74,5 +77,5 @@
     maxSelected: {{ max_selected | tojson }},
   };
 </script>
-<script src="{{ url_for('static', filename='js/network_diagram.js') }}?v=1"></script>
+<script src="{{ url_for('static', filename='js/network_diagram.js') }}?v=2"></script>
 {% endblock %}

@@ -5,9 +5,10 @@ each firewall as a card with its ports, aggregates and VLANs underneath, and lin
 between firewalls that share a network or an IPsec tunnel. Nothing is changed on
 FortiManager or the firewalls; every call is a read.
 
-This is phase 1 of the design plan: the **FMG config** diagram. The **Live** link
-state button and **Export** (HTML, PDF, print) are shown but switched off until
-later phases.
+Two views share one layout. **FMG config** draws FortiManager's copy of the
+config. **Live** draws the same topology and colors ports, links and tunnels by
+their state right now, read from each firewall through FortiManager. **Export**
+(HTML, PDF, print) is shown but switched off until phase 3.
 
 ![Illustrative Network Diagram](screenshots/network-diagram-example.svg)
 
@@ -18,7 +19,8 @@ later phases.
 1. Pick an ADOM. FortiManager's own `Forti*` ADOMs are left out, and you only see
    the ADOMs your groups allow.
 2. Open the firewall picker, search, and tick up to 12 firewalls.
-3. Press **Draw**.
+3. Choose **FMG config** or **Live**.
+4. Press **Draw**. Switching between the two redraws the same firewalls.
 
 On the drawing:
 
@@ -47,6 +49,30 @@ On the drawing:
 | Cloud | No shared network or tunnel was found between two groups of firewalls. It could be WAN, internet or LAN; the app does not guess which |
 | Peer firewall (lighter card) | A firewall you didn't pick that links to one you did. Only its linked ports are drawn |
 
+### Live mode
+
+Live keeps the topology from FortiManager's config and adds state on top:
+
+| Drawn as | Meaning |
+|---|---|
+| Green dot on a port | The firewall reports link up |
+| Red dot and red outline | The firewall reports link down |
+| Grey dot | The port is admin down in config, or the firewall didn't report it |
+| Green line | Every end of the link is up (for a tunnel: the firewall reports it up) |
+| Red dashed line, "· down" | At least one end is down, or the tunnel is down |
+| Line in its usual color | State unknown: an end wasn't reported or its firewall had no live data |
+| Dial-up stub "· N connected" / "· no clients" | How many dial-up clients are connected now |
+| **offline · config view** chip | FortiManager shows the firewall disconnected, so it wasn't asked; it's drawn from config |
+| **no live data · config view** chip | The firewall didn't answer through FortiManager; it's drawn from config |
+| **tunnels from config** chip | Ports are live, but the tunnel read failed |
+
+A VLAN the firewall doesn't list on its own takes its parent's state. An
+aggregate that isn't listed is up when any member is up. Loopbacks are up.
+
+Live state is read when you press **Draw** and isn't refreshed or stored. Press
+**Draw** again to read it again. CPU, memory and sessions stay on the Firewalls
+tab.
+
 Two firewalls that share a larger LAN subnet (bigger than `/30`, not WAN role) are
 **not** joined by a line, because many sites reuse the same LAN ranges. The
 warnings bar lists those cases so you can check them.
@@ -61,6 +87,14 @@ warnings bar lists those cases so you can check them.
 - **SD-WAN zones:** `/pm/config/device/<firewall>/vdom/<vdom>/system/sdwan`.
 - **Peers:** the other firewalls in the same ADOM are scanned for matching networks
   and tunnel gateways, up to 60 of them per drawing.
+
+- **Live link state (Live only):** the FortiGate monitor API through FortiManager's
+  proxy, `/api/v2/monitor/system/interface?vdom=*` (with VLANs and aggregates).
+- **Live tunnel state (Live only):** `/api/v2/monitor/vpn/ipsec?vdom=*`. A tunnel
+  is up when any of its phase 2 selectors is up; dial-up clients are counted
+  under their server tunnel.
+- Firewalls FortiManager shows as disconnected (`conn_status` other than 1) are not
+  asked in Live mode.
 
 What FortiManager holds can differ from what is running on the firewall. An
 out-of-sync firewall gets the **config may differ from device** chip and a warning.
@@ -91,14 +125,18 @@ always have it. ADOM access follows the group's allowed ADOMs, as on every other
 |---|---|---|
 | GET | `/api/diagram/adoms` | ADOMs the user may draw (FortiManager `Forti*` ADOMs left out) |
 | GET | `/api/diagram/adoms/<adom>/devices` | Picker rows: name, model, version, HA, VDOMs, in sync |
-| POST | `/api/diagram/adoms/<adom>/build` | Body `{"devices": [names], "mode": "config"}`. Returns the graph: firewalls, links, stubs, clouds, warnings. `mode: "live"` returns 400 until phase 2 |
+| POST | `/api/diagram/adoms/<adom>/build` | Body `{"devices": [names], "mode": "config" \| "live"}`. Returns the graph: firewalls, links, stubs, clouds, warnings. In live mode each firewall has `live.state` (`ok`, `partial`, `offline`, `unreachable`), each port `live` (`up`, `down`, `admin-down` or null), each link and stub `status` (`up`, `down`, `idle` for a dial-up with no clients, or null) |
 
 ## Demo mode
 
 Demo mode adds three firewalls to `Ent-1` for this tab (see
 [demo-mode.md](demo-mode.md)). Pick `FW-DAL-CORE` and `FW-BRANCH-07` to see a peer
 (`FW-MSP-EDGE`), a `/30` link, an IPsec tunnel, a dial-up stub, VLANs, a VDOM link,
-an SD-WAN zone and a cloud.
+an SD-WAN zone and a cloud. In **Live**, the `/30` between `FW-DAL-CORE` and
+`FW-MSP-EDGE` is down (`FW-MSP-EDGE port1` reports no link), `FW-BRANCH-07 wan2`
+is down, the `to-partner` tunnel is down, the `to-msp` tunnel is up and two
+dial-up clients are connected. The seed's `live_down`, `tunnels_down` and
+`dialup_clients` fields set this.
 
 ## For contributors
 
@@ -106,7 +144,14 @@ an SD-WAN zone and a cloud.
   phase 1 entries and builds the graph. No FortiManager calls; tests in
   `tests/test_network_diagram_engine.py` and `tests/test_network_diagram_peers.py`.
 - `app/network_diagram_data.py` reads FortiManager in a thread pool (8 workers),
-  falls back to the proxy, and calls the engine.
+  falls back to the proxy, and calls the engine. `collect_live` builds the config
+  graph, then reads live state for every drawn firewall and calls
+  `network_diagram.apply_live`.
+- `network_diagram.apply_live(graph, live)` and `tunnel_states(rows)` are pure;
+  tests in `tests/test_network_diagram_live.py`.
+- `FMGClient.get_device_link_status` and `get_device_ipsec_status` raise `FMGError`
+  when the firewall can't be asked, so "link down" is never confused with "no
+  answer".
 - `FMGClient.get_device_db_interfaces`, `get_device_db_ipsec_phase1` and
   `get_device_db_sdwan_members` read the device database with `verbose: 1` so enum
   fields come back as names.

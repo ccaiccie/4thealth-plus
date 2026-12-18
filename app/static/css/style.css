@@ -3235,5 +3235,21 @@ a:hover { text-decoration: underline; }
 .nd-cloud-line { stroke: var(--text-muted); stroke-width: 1.4; stroke-dasharray: 5 4; fill: none; }
 .nd-cloud-text { font-size: 11px; fill: var(--text-muted); }
 .nd-svg-footer { font-size: 11px; font-weight: 600; fill: var(--text-muted); }
+/* Live mode: link and tunnel state read through FortiManager. */
+.nd-live-dot { stroke: var(--surface); stroke-width: 1.5; fill: var(--text-muted); }
+.nd-live-up .nd-live-dot { fill: var(--success); }
+.nd-live-down .nd-live-dot { fill: var(--danger); }
+.nd-live-down rect { stroke: var(--danger); }
+.nd-live-admin-down .nd-live-dot { fill: var(--text-muted); }
+.nd-link-subnet.nd-status-up, .nd-link-vdom.nd-status-up { stroke: var(--success); }
+.nd-link-ipsec.nd-status-up { stroke: var(--success); stroke-dasharray: none; }
+.nd-status-down { stroke: var(--danger); stroke-dasharray: 3 4; }
+.nd-stub-line.nd-status-up, .nd-stub-box.nd-status-up { stroke: var(--success); }
+.nd-stub-line.nd-status-idle, .nd-stub-box.nd-status-idle { stroke: var(--text-muted); }
+.nd-stub-box.nd-status-down { stroke: var(--danger); }
+.nd-chip-offline rect { stroke: var(--danger); }
+.nd-chip-offline text { fill: var(--danger); }
+.nd-legend-live { display: none; }
+body.nd-mode-live .nd-legend-live { display: inline-flex; }
 #ndSvg.nd-has-focus [data-fw]:not(.nd-focus),
 #ndSvg.nd-has-focus .nd-link:not(.nd-focus) { opacity: .22; }

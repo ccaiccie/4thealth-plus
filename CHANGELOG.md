@@ -4,6 +4,13 @@ All notable changes to 4THealth+ are documented in this file.
 
 ## [Unreleased]
 
+### Network Diagram (phase 2: Live link status)
+- **Added: Live mode.** The **Live** button now works. It keeps the topology from FortiManager's config and colors it by the state read now through FortiManager: a green or red dot per port (grey when admin down or not reported), green links when every end is up, red dashed links marked "down" when an end is down, tunnels up or down from the FortiGate's IPsec monitor, and dial-up stubs showing how many clients are connected. A VLAN that isn't listed takes its parent's state; an aggregate is up when a member is up. See [docs/network-diagram.md](docs/network-diagram.md#live-mode).
+- **Offline firewalls fall back to config view.** A firewall FortiManager shows disconnected isn't asked and gets an **offline · config view** chip; one that doesn't answer gets **no live data · config view**; if only the tunnel read fails, **tunnels from config**. Each also adds a warning. Peers pulled into the drawing are read too.
+- **New client calls** `FMGClient.get_device_link_status` (`/api/v2/monitor/system/interface?vdom=*`) and `get_device_ipsec_status` (`/api/v2/monitor/vpn/ipsec?vdom=*`), both reads through `/sys/proxy/json` that raise `FMGError` when the firewall can't be asked.
+- **Not stored:** live state is read on each **Draw** and never cached. The details panel shows the live state of a port or firewall; CPU, memory and sessions stay on the Firewalls tab.
+- **Demo mode:** synthetic live state for the diagram fleet (one `/30` link, one SD-WAN port and one tunnel down, two dial-up clients connected), set by `live_down`, `tunnels_down` and `dialup_clients` in `app/demo_data/network_diagram.json`.
+
 ## [0.3.0] - 2026-12-17
 
 ### Documentation
