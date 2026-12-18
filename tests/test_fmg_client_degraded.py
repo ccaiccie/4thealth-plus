@@ -75,3 +75,31 @@ def test_successful_calls_leave_degraded_empty():
     c = _client(OK)
     assert c.get_performance() == {"cpu": 12}
     assert c.degraded == {}
+
+
+FMG8_PERF = {
+    "CPU": {"Used": "28.4%", "CPU_num": 1},
+    "Memory": {"Total": "24,795,648 KB", "Used": "3,344,092 KB 13.5%"},
+}
+
+
+def test_performance_falls_back_to_cli_path_when_sys_resource_is_refused():
+    from app.fmg_client import FMGClient
+
+    def post(body, timeout=None):
+        url = body["params"][0]["url"]
+        if url == "/cli/global/system/performance":
+            return {"result": [{"status": {"code": 0}, "data": FMG8_PERF}]}
+        return NO_PERMISSION
+
+    c = FMGClient(host="fmg.example.com", token="tok")
+    c._post = post
+    assert c.get_performance() == FMG8_PERF
+    assert c.degraded == {}
+
+
+def test_fmg8_performance_shape_parses_cpu_and_memory():
+    from app.routes.api_routes import _parse_cpu, _parse_mem
+
+    assert _parse_cpu(FMG8_PERF, {}, {}) == 28.4
+    assert _parse_mem(FMG8_PERF, {}, {}) == 13.5

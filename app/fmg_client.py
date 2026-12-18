@@ -722,10 +722,23 @@ class FMGClient:
         return self._get("/sys/status")
 
     def get_performance(self) -> dict:
-        """Return FortiManager /sys/resource/performance (CPU, memory)."""
+        """Return FortiManager CPU/memory.
+
+        Tries ``/sys/resource/performance``; FMG 8.0 answers that (and
+        ``/sys/resource/usage``) with -11 "No permission" even for a
+        Super_User token, but serves the same figures from
+        ``/cli/global/system/performance`` (different shape; see
+        ``api_routes._parse_cpu`` / ``_parse_mem``).
+        """
         try:
             return self._get("/sys/resource/performance")
         except Exception as exc:
+            try:
+                data = self._get("/cli/global/system/performance")
+                if data:
+                    return data
+            except Exception:
+                pass
             self._note_degraded("get_performance", "/sys/resource/performance", exc)
             return {}
 
