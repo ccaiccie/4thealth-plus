@@ -11,10 +11,13 @@ def test_get_provider_returns_claude_by_default(monkeypatch):
     monkeypatch.setattr("app.config.Config.AI_PROVIDER", "claude")
     monkeypatch.setattr("app.config.Config.ANTHROPIC_API_KEY", "test-key")
     from app.llm import get_provider
+    from app.llm.cache import CachingProvider
     from app.llm.claude_provider import ClaudeProvider
 
     provider = get_provider()
-    assert isinstance(provider, ClaudeProvider)
+    # identical requests are answered from a short-lived cache
+    assert isinstance(provider, CachingProvider)
+    assert isinstance(provider._inner, ClaudeProvider)
 
 
 def test_get_provider_unknown_raises():
