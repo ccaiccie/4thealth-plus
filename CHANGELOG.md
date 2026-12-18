@@ -4,6 +4,12 @@ All notable changes to 4THealth+ are documented in this file.
 
 ## [Unreleased]
 
+### Network Diagram (phase 3: Export)
+- **Added: Export.** After drawing, **Export** offers **Download HTML**, **Save as PDF** and **Print**, each covering the whole diagram. The HTML file is self-contained (opens offline, with zoom, pan and Fit) and named `network-diagram-<ADOM>-<yyyymmdd-hhmm>.html`. PDF and Print use the browser's print dialog on a landscape layout with the header and footer on every page; wide diagrams split into pages of three firewall columns at one scale. Exports always use the light theme. See [docs/network-diagram.md](docs/network-diagram.md#export).
+- **The BCSI / CIP-011 footer (`NETWORK_DIAGRAM_FOOTER`) goes into every format**, with a header naming the ADOM, firewalls, config or live, read time, who exported and when.
+- **Hide IPs carries into exports.** Every IPv4 address in the finished file or print is replaced with `x.x.x.x`, and the header says so.
+- **Every export is logged** (`POST /api/diagram/adoms/<adom>/export-log` writes who, ADOM, firewalls, format, mode and Hide IPs to the server log and Admin → Application Logs). Nothing else is stored.
+
 ### Network Diagram (phase 2: Live link status)
 - **Added: Live mode.** The **Live** button now works. It keeps the topology from FortiManager's config and colors it by the state read now through FortiManager: a green or red dot per port (grey when admin down or not reported), green links when every end is up, red dashed links marked "down" when an end is down, tunnels up or down from the FortiGate's IPsec monitor, and dial-up stubs showing how many clients are connected. A VLAN that isn't listed takes its parent's state; an aggregate is up when a member is up. See [docs/network-diagram.md](docs/network-diagram.md#live-mode).
 - **Offline firewalls fall back to config view.** A firewall FortiManager shows disconnected isn't asked and gets an **offline · config view** chip; one that doesn't answer gets **no live data · config view**; if only the tunnel read fails, **tunnels from config**. Each also adds a warning. Peers pulled into the drawing are read too.

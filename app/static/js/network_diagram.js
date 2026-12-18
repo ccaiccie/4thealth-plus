@@ -360,6 +360,8 @@
       : "";
     const L = layout(graph);
     state.bounds = { x: 0, y: 0, w: L.width, h: L.height };
+    $("ndExport").disabled = false;
+    $("ndExport").title = "Download HTML, save as PDF or print";
     if (!state.view) state.view = { ...state.bounds };
 
     const gBands = el("g", { class: "nd-bands" });
@@ -871,6 +873,139 @@
     box.appendChild(ul);
   }
 
+  // ── Export ────────────────────────────────────────────────────────────────
+
+  // Columns per printed page; every page prints at the same scale.
+  const PRINT_COLS = 3;
+
+  function toggleExport(open) {
+    const panel = $("ndExportMenu");
+    const show = open === undefined ? panel.hidden : open;
+    panel.hidden = !show;
+    $("ndExport").setAttribute("aria-expanded", String(show));
+  }
+
+  // The diagram's own style rules plus the light theme's variables. Dark theme,
+  // hover and focus rules are left out so an export always prints on white.
+  function exportCss() {
+    const out = [];
+    for (const sheet of Array.from(document.styleSheets)) {
+      let rules;
+      try {
+        rules = sheet.cssRules;
+      } catch (_) {
+        continue; // another origin's sheet
+      }
+      for (const rule of Array.from(rules || [])) {
+        const sel = rule.selectorText || "";
+        if (!sel) continue;
+        const isRoot = /(^|,)\s*:root\b/.test(sel);
+        const isDiagram = sel.includes(".nd-");
+        if (!isRoot && !isDiagram) continue;
+        if (/nd-has-focus|nd-selected|:hover|:focus/.test(sel)) continue;
+        out.push(rule.cssText);
+      }
+    }
+    return out.join("\n");
+  }
+
+  function exportSvg(view) {
+    const svg = $("ndSvg").cloneNode(true);
+    svg.removeAttribute("id");
+    svg.setAttribute("class", "nd-export-svg");
+    svg.setAttribute("viewBox", `${view.x} ${view.y} ${view.w} ${view.h}`);
+    svg.setAttribute("preserveAspectRatio", "xMinYMin meet");
+    for (const attr of ["style", "width", "height"]) svg.removeAttribute(attr);
+    for (const n of svg.querySelectorAll(".nd-focus, .nd-selected")) n.classList.remove("nd-focus", "nd-selected");
+    for (const n of svg.querySelectorAll("[tabindex]")) {
+      n.removeAttribute("tabindex");
+      n.removeAttribute("role");
+    }
+    return new XMLSerializer().serializeToString(svg);
+  }
+
+  function exportMeta() {
+    const g = state.graph;
+    return {
+      adom: g.adom,
+      firewalls: g.firewalls.filter((f) => !f.peer).map((f) => f.id),
+      mode: g.mode,
+      generated: g.generated ? new Date(g.generated).toLocaleString() : "",
+      exportedAt: new Date().toLocaleString(),
+      exportedBy: CFG.user || "",
+      hideIps: state.hideIps,
+    };
+  }
+
+  function logExport(format, meta) {
+    fetch(`/api/diagram/adoms/${encodeURIComponent(meta.adom)}/export-log`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ format, devices: meta.firewalls, mode: meta.mode, hide_ips: meta.hideIps }),
+    }).catch(() => {});
+  }
+
+  function download(name, text) {
+    const url = URL.createObjectURL(new Blob([text], { type: "text/html;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  }
+
+  function printDocument(doc) {
+    const old = $("ndPrintFrame");
+    if (old) old.remove();
+    const frame = document.createElement("iframe");
+    frame.id = "ndPrintFrame";
+    frame.title = "Network diagram print view";
+    frame.setAttribute("aria-hidden", "true");
+    frame.tabIndex = -1;
+    // Off screen but full size, so the browser lays it out for printing.
+    frame.style.cssText = "position:fixed;left:-12000px;top:0;width:1123px;height:794px;border:0";
+    frame.addEventListener(
+      "load",
+      () => {
+        frame.contentWindow.focus();
+        frame.contentWindow.print();
+      },
+      { once: true }
+    );
+    frame.srcdoc = doc;
+    document.body.appendChild(frame);
+  }
+
+  function exportDiagram(format) {
+    toggleExport(false);
+    if (!state.graph || !state.bounds || !window.NdExport) return;
+    const X = window.NdExport;
+    const meta = exportMeta();
+    const common = {
+      css: exportCss(),
+      legend: document.querySelector(".nd-legend").outerHTML,
+      footer: CFG.footer || "",
+      meta,
+      live: state.graph.mode === "live",
+    };
+    logExport(format, meta);
+    if (format === "html") {
+      const name = X.fileName(meta.adom, new Date(), "html");
+      download(name, X.buildHtml({ ...common, svg: exportSvg(state.bounds) }));
+      setStatus(`Downloaded ${name}. It carries the handling footer${meta.hideIps ? " and no IP addresses" : ""}.`);
+      return;
+    }
+    const pages = X.pageSlices(state.bounds, COL_W * PRINT_COLS).map(exportSvg);
+    printDocument(X.buildPrint({ ...common, pages }));
+    setStatus(
+      format === "pdf"
+        ? "In the print dialog, choose Save as PDF as the destination."
+        : `Sent ${pages.length} page${pages.length === 1 ? "" : "s"} to the print dialog.`
+    );
+  }
+
   // ── Zoom and pan ──────────────────────────────────────────────────────────
 
   function applyView() {
@@ -958,10 +1093,18 @@
     $("ndPickerSearch").addEventListener("input", renderPicker);
     document.addEventListener("click", (ev) => {
       if (!$("ndPicker").contains(ev.target)) togglePicker(false);
+      if (!$("ndExportWrap").contains(ev.target)) toggleExport(false);
     });
     document.addEventListener("keydown", (ev) => {
-      if (ev.key === "Escape") togglePicker(false);
+      if (ev.key === "Escape") {
+        togglePicker(false);
+        toggleExport(false);
+      }
     });
+    $("ndExport").addEventListener("click", () => toggleExport());
+    $("ndExportHtml").addEventListener("click", () => exportDiagram("html"));
+    $("ndExportPdf").addEventListener("click", () => exportDiagram("pdf"));
+    $("ndExportPrint").addEventListener("click", () => exportDiagram("print"));
     $("ndDraw").addEventListener("click", draw);
     for (const [id, mode] of [
       ["ndModeConfig", "config"],

@@ -402,6 +402,13 @@ def test_demo_viewer_has_the_network_diagram_tab(demo_app):
         headers={"X-CSRF-Token": token},
     )
     assert resp.status_code == 200
+    # Exporting only writes a log line, so it works in demo mode too.
+    resp = client.post(
+        "/api/diagram/adoms/Ent-1/export-log",
+        json={"format": "html", "devices": ["FW-MSP-EDGE"]},
+        headers={"X-CSRF-Token": token},
+    )
+    assert resp.status_code == 204
 
 
 def test_demo_viewer_is_limited_to_two_adoms(demo_app):

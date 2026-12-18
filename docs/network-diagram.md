@@ -8,7 +8,7 @@ FortiManager or the firewalls; every call is a read.
 Two views share one layout. **FMG config** draws FortiManager's copy of the
 config. **Live** draws the same topology and colors ports, links and tunnels by
 their state right now, read from each firewall through FortiManager. **Export**
-(HTML, PDF, print) is shown but switched off until phase 3.
+saves the drawing as an HTML file or a PDF, or prints it.
 
 ![Illustrative Network Diagram](screenshots/network-diagram-example.svg)
 
@@ -77,6 +77,29 @@ Two firewalls that share a larger LAN subnet (bigger than `/30`, not WAN role) a
 **not** joined by a line, because many sites reuse the same LAN ranges. The
 warnings bar lists those cases so you can check them.
 
+### Export
+
+After you draw, **Export** offers three formats. Each covers the whole diagram,
+whatever the zoom, and is built in your browser from what is on screen.
+
+| Format | What you get |
+|---|---|
+| **Download HTML** | One self-contained `.html` file named `network-diagram-<ADOM>-<yyyymmdd-hhmm>.html`. It opens in any browser without the app or a network connection, with zoom (wheel, **+**, **−**), pan (drag) and **Fit**. It holds the header (ADOM, firewalls, config or live, when it was read, who exported it and when), the drawing, the legend and the handling footer |
+| **Save as PDF** | Opens the browser's print dialog on a print layout; choose **Save as PDF** as the destination. Browsers save PDFs through that dialog |
+| **Print** | The same print layout: landscape, with the header and the footer on every page. A wide diagram is split into pages of three firewall columns, all at the same scale; a link that crosses a page edge is cut there |
+
+The export always uses the light theme so it prints on white. Highlighting from a
+click is left out. With **Hide IPs** on, every IPv4 address in the finished file or
+print is replaced with `x.x.x.x`, including the ADOM and footer text, and the
+header says that addresses are hidden.
+
+Every export writes a line to the server log and to **Admin → Application Logs**
+with who exported, the ADOM, the firewalls, the format, config or live, and
+whether IPs were hidden. Application Logs is an in-memory buffer that a restart
+clears, so keep the server log if you need a lasting record. Nothing else is
+stored. The exported file itself stays on the user's computer, so
+handle it as BCSI unless IPs were hidden and nothing else in it is sensitive.
+
 ## Where the data comes from
 
 - **Interfaces, VLANs, aggregates:** FortiManager's device database
@@ -111,8 +134,10 @@ inside the SVG, that defaults to:
 > CONFIDENTIAL · BCSI · This diagram shows network addressing. Handle under your
 > CIP-011 information protection program.
 
-Set `NETWORK_DIAGRAM_FOOTER` in `.env` to use your own wording. Use **Hide IPs**
-before sharing a screenshot outside the people who may see BCSI.
+The footer also goes into every export: twice in the HTML file (under the header
+and fixed at the bottom of the window) and on every printed or PDF page. Set
+`NETWORK_DIAGRAM_FOOTER` in `.env` to use your own wording. Use **Hide IPs** before
+sharing a screenshot or an export outside the people who may see BCSI.
 
 ## Permissions
 
@@ -125,6 +150,7 @@ always have it. ADOM access follows the group's allowed ADOMs, as on every other
 |---|---|---|
 | GET | `/api/diagram/adoms` | ADOMs the user may draw (FortiManager `Forti*` ADOMs left out) |
 | GET | `/api/diagram/adoms/<adom>/devices` | Picker rows: name, model, version, HA, VDOMs, in sync |
+| POST | `/api/diagram/adoms/<adom>/export-log` | Body `{"format": "html"\|"pdf"\|"print", "devices": [names], "mode": "config"\|"live", "hide_ips": bool}`. Writes a log line and returns 204; changes nothing else |
 | POST | `/api/diagram/adoms/<adom>/build` | Body `{"devices": [names], "mode": "config" \| "live"}`. Returns the graph: firewalls, links, stubs, clouds, warnings. In live mode each firewall has `live.state` (`ok`, `partial`, `offline`, `unreachable`), each port `live` (`up`, `down`, `admin-down` or null), each link and stub `status` (`up`, `down`, `idle` for a dial-up with no clients, or null) |
 
 ## Demo mode
@@ -157,4 +183,10 @@ dial-up clients are connected. The seed's `live_down`, `tunnels_down` and
   fields come back as names.
 - `app/routes/network_diagram_routes.py` has the page and the three API routes.
 - `app/static/js/network_diagram.js` draws plain SVG (no library); element IDs are
-  prefixed `nd`, CSS classes `nd-`.
+  prefixed `nd`, CSS classes `nd-`. Its export code clones the SVG, gathers the
+  `:root` light variables and the `.nd-` style rules, and calls the builder.
+- `app/static/js/network_diagram_export.js` builds the HTML file and the print
+  document as strings (no DOM), so `tests/js/network_diagram_export.test.js` runs
+  it under Node; `tests/test_network_diagram_export.py` runs those tests when
+  Node is installed. Print goes through an off-screen `srcdoc` iframe, so no
+  pop-up window is needed.
