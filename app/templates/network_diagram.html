@@ -42,7 +42,15 @@
     <button type="button" class="btn btn-secondary btn-sm" id="ndFit">Fit</button>
   </div>
 
-  <button type="button" class="btn btn-secondary btn-sm" id="ndExport" disabled title="Export to HTML, PDF and print comes in a later release">Export</button>
+  <div class="nd-export-menu" id="ndExportWrap">
+    <button type="button" class="btn btn-secondary btn-sm" id="ndExport" disabled aria-haspopup="true" aria-expanded="false" aria-controls="ndExportMenu" title="Draw a diagram first">Export &#9662;</button>
+    <div class="nd-export-panel" id="ndExportMenu" role="menu" hidden>
+      <button type="button" role="menuitem" id="ndExportHtml">Download HTML</button>
+      <button type="button" role="menuitem" id="ndExportPdf">Save as PDF</button>
+      <button type="button" role="menuitem" id="ndExportPrint">Print</button>
+      <div class="nd-picker-note">Exports the whole diagram with the handling footer. Hide IPs carries over.</div>
+    </div>
+  </div>
 </div>
 
 <div class="nd-status" id="ndStatus" aria-live="polite">Pick an ADOM and one or more firewalls, then Draw.</div>
@@ -75,7 +83,9 @@
   window._ndConfig = {
     footer: {{ footer | tojson }},
     maxSelected: {{ max_selected | tojson }},
+    user: {{ session.get('user', '') | tojson }},
   };
 </script>
-<script src="{{ url_for('static', filename='js/network_diagram.js') }}?v=2"></script>
+<script src="{{ url_for('static', filename='js/network_diagram_export.js') }}?v=1"></script>
+<script src="{{ url_for('static', filename='js/network_diagram.js') }}?v=3"></script>
 {% endblock %}

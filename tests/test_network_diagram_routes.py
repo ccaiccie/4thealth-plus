@@ -182,6 +182,7 @@ def test_adom_access_is_checked(client):
     with patch("app.groups.user_can_access_adom", return_value=False):
         assert client.get("/api/diagram/adoms/Ent-1/devices").status_code == 403
         assert _post(client, {"devices": ["A"]}).status_code == 403
+        assert _post(client, {"format": "html"}, url=EXPORT_LOG).status_code == 403
 
 
 @pytest.mark.parametrize(
@@ -263,5 +264,67 @@ def test_build_internal_error_is_generic(client):
 def test_build_needs_csrf(client):
     resp = client.post(
         BUILD, data=json.dumps({"devices": ["A"]}), content_type="application/json"
+    )
+    assert resp.status_code in (400, 403)
+
+
+# ── Export ────────────────────────────────────────────────────────────────────
+
+EXPORT_LOG = "/api/diagram/adoms/Ent-1/export-log"
+
+
+def test_page_offers_export_and_loads_the_builder(client):
+    body = client.get("/network-diagram").get_data(as_text=True)
+    assert 'id="ndExportHtml"' in body and 'id="ndExportPdf"' in body
+    assert 'id="ndExportPrint"' in body
+    assert "js/network_diagram_export.js" in body
+    assert body.index("network_diagram_export.js") < body.index("js/network_diagram.js")
+
+
+def test_export_log_writes_a_log_line_and_changes_nothing(client):
+    with (
+        patch("app.routes.network_diagram_routes.app_log") as log,
+        patch(_routes()) as make,
+    ):
+        resp = _post(
+            client,
+            {
+                "format": "pdf",
+                "devices": ["FW-A", " ", 7],
+                "mode": "live",
+                "hide_ips": True,
+            },
+            url=EXPORT_LOG,
+        )
+    assert resp.status_code == 204
+    make.assert_not_called()  # no FortiManager call
+    kwargs = log.call_args.kwargs
+    assert kwargs["by"] == "admin" and kwargs["adom"] == "Ent-1"
+    assert (kwargs["format"], kwargs["mode"], kwargs["hide_ips"]) == (
+        "pdf",
+        "live",
+        True,
+    )
+    assert kwargs["devices"] == ["FW-A"]
+
+
+@pytest.mark.parametrize(
+    "payload, text",
+    [
+        ({}, "format must be"),
+        ({"format": "docx"}, "format must be"),
+        ({"format": "html", "mode": "x"}, "mode must be"),
+        ({"format": "html", "devices": "FW-A"}, "list of firewall names"),
+    ],
+)
+def test_export_log_validation(client, payload, text):
+    resp = _post(client, payload, url=EXPORT_LOG)
+    assert resp.status_code == 400
+    assert text in resp.get_json()["error"]
+
+
+def test_export_log_needs_csrf(client):
+    resp = client.post(
+        EXPORT_LOG, data=json.dumps({"format": "html"}), content_type="application/json"
     )
     assert resp.status_code in (400, 403)
