@@ -11,9 +11,14 @@ from __future__ import annotations
 
 # {model: (input $/1M tokens, output $/1M tokens)}
 _RATES: dict[str, tuple[float, float]] = {
+    # Claude 5.5 family (Haiku 5.5 = the rate for prompts up to 100k tokens)
+    "claude-sonnet-5-5": (2.00, 10.00),
+    "claude-opus-5-5": (4.00, 20.00),
+    "claude-haiku-5-5": (0.10, 0.50),
+    # Older models (Sonnet 4.5 is retired on the Claude API; kept for history)
     "claude-sonnet-4-5": (3.00, 15.00),
-    "claude-opus-4-5": (15.00, 75.00),
-    "claude-haiku-4-5": (0.80, 4.00),
+    "claude-opus-4-5": (5.00, 25.00),
+    "claude-haiku-4-5": (1.00, 5.00),
     "gpt-5": (1.25, 10.00),
     "gpt-5-mini": (0.25, 2.00),
 }

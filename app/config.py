@@ -248,7 +248,7 @@ class Config:
     # AI Assist (Rule Validation) — LLM provider selection and credentials
     AI_PROVIDER = os.environ.get("AI_PROVIDER", "claude")
     ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")
-    ANTHROPIC_MODEL = os.environ.get("ANTHROPIC_MODEL", "claude-sonnet-4-5")
+    ANTHROPIC_MODEL = os.environ.get("ANTHROPIC_MODEL", "claude-sonnet-5-5")
     OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "")
     OPENAI_MODEL = os.environ.get("OPENAI_MODEL", "gpt-5")
     OLLAMA_HOST = os.environ.get("OLLAMA_HOST", "")

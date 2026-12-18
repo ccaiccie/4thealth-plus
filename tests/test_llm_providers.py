@@ -1,4 +1,5 @@
 """Tests for app.llm — multi-provider LLM narration."""
+
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -11,6 +12,7 @@ def test_get_provider_returns_claude_by_default(monkeypatch):
     monkeypatch.setattr("app.config.Config.ANTHROPIC_API_KEY", "test-key")
     from app.llm import get_provider
     from app.llm.claude_provider import ClaudeProvider
+
     provider = get_provider()
     assert isinstance(provider, ClaudeProvider)
 
@@ -18,6 +20,7 @@ def test_get_provider_returns_claude_by_default(monkeypatch):
 def test_get_provider_unknown_raises():
     with patch("app.config.Config.AI_PROVIDER", "not-a-real-provider"):
         from app.llm import get_provider
+
         with pytest.raises(LLMError):
             get_provider()
 
@@ -25,6 +28,7 @@ def test_get_provider_unknown_raises():
 def test_claude_provider_requires_api_key(monkeypatch):
     monkeypatch.setattr("app.config.Config.ANTHROPIC_API_KEY", "")
     from app.llm.claude_provider import ClaudeProvider
+
     with pytest.raises(LLMError):
         ClaudeProvider()
 
@@ -41,7 +45,9 @@ def test_claude_provider_narrate_calls_anthropic_sdk(monkeypatch):
 
     with patch("anthropic.Anthropic", return_value=fake_client):
         provider = ClaudeProvider()
-        result = provider.narrate("system prompt", "user prompt", feature="rule_review_ai_assist")
+        result = provider.narrate(
+            "system prompt", "user prompt", feature="rule_review_ai_assist"
+        )
     assert result == "Here is the report."
     fake_client.messages.create.assert_called_once()
 
@@ -49,6 +55,7 @@ def test_claude_provider_narrate_calls_anthropic_sdk(monkeypatch):
 def test_claude_provider_narrate_wraps_sdk_errors(monkeypatch):
     monkeypatch.setattr("app.config.Config.ANTHROPIC_API_KEY", "test-key")
     from app.llm.claude_provider import ClaudeProvider
+
     fake_client = MagicMock()
     fake_client.messages.create.side_effect = RuntimeError("rate limited")
     with patch("anthropic.Anthropic", return_value=fake_client):
@@ -60,6 +67,7 @@ def test_claude_provider_narrate_wraps_sdk_errors(monkeypatch):
 def test_codex_provider_requires_api_key(monkeypatch):
     monkeypatch.setattr("app.config.Config.OPENAI_API_KEY", "")
     from app.llm.codex_provider import CodexProvider
+
     with pytest.raises(LLMError):
         CodexProvider()
 
@@ -77,13 +85,16 @@ def test_codex_provider_narrate_calls_openai_sdk(monkeypatch):
 
     with patch("openai.OpenAI", return_value=fake_client):
         provider = CodexProvider()
-        result = provider.narrate("system prompt", "user prompt", feature="rule_review_ai_assist")
+        result = provider.narrate(
+            "system prompt", "user prompt", feature="rule_review_ai_assist"
+        )
     assert result == "Here is the report."
 
 
 def test_codex_provider_narrate_wraps_sdk_errors(monkeypatch):
     monkeypatch.setattr("app.config.Config.OPENAI_API_KEY", "test-key")
     from app.llm.codex_provider import CodexProvider
+
     fake_client = MagicMock()
     fake_client.chat.completions.create.side_effect = RuntimeError("rate limited")
     with patch("openai.OpenAI", return_value=fake_client):
@@ -95,6 +106,7 @@ def test_codex_provider_narrate_wraps_sdk_errors(monkeypatch):
 def test_ollama_provider_requires_host(monkeypatch):
     monkeypatch.setattr("app.config.Config.OLLAMA_HOST", "")
     from app.llm.ollama_provider import OllamaProvider
+
     with pytest.raises(LLMError):
         OllamaProvider()
 
@@ -111,7 +123,9 @@ def test_ollama_provider_narrate_calls_http_api(monkeypatch):
 
     with patch("requests.post", return_value=fake_response) as mock_post:
         provider = OllamaProvider()
-        result = provider.narrate("system prompt", "user prompt", feature="rule_review_ai_assist")
+        result = provider.narrate(
+            "system prompt", "user prompt", feature="rule_review_ai_assist"
+        )
     assert result == "Here is the report."
     call_kwargs = mock_post.call_args
     assert call_kwargs.args[0] == "http://localhost:11434/api/chat"
@@ -120,6 +134,7 @@ def test_ollama_provider_narrate_calls_http_api(monkeypatch):
 def test_ollama_provider_narrate_wraps_http_errors(monkeypatch):
     monkeypatch.setattr("app.config.Config.OLLAMA_HOST", "http://localhost:11434")
     from app.llm.ollama_provider import OllamaProvider
+
     with patch("requests.post", side_effect=ConnectionError("refused")):
         provider = OllamaProvider()
         with pytest.raises(LLMError):
@@ -129,6 +144,7 @@ def test_ollama_provider_narrate_wraps_http_errors(monkeypatch):
 # ---------------------------------------------------------------------------
 # Usage/cost recording (app.ai_usage) — isolated from success/failure
 # ---------------------------------------------------------------------------
+
 
 def test_claude_provider_narrate_records_usage_on_success(monkeypatch):
     monkeypatch.setattr("app.config.Config.ANTHROPIC_API_KEY", "test-key")
@@ -141,8 +157,10 @@ def test_claude_provider_narrate_records_usage_on_success(monkeypatch):
     fake_client = MagicMock()
     fake_client.messages.create.return_value = fake_response
 
-    with patch("anthropic.Anthropic", return_value=fake_client), \
-         patch("app.ai_usage.record_usage") as mock_record:
+    with (
+        patch("anthropic.Anthropic", return_value=fake_client),
+        patch("app.ai_usage.record_usage") as mock_record,
+    ):
         provider = ClaudeProvider()
         provider.narrate("system", "user", feature="rule_review_ai_assist")
 
@@ -156,13 +174,46 @@ def test_claude_provider_narrate_records_usage_on_success(monkeypatch):
     assert kwargs["cost_usd"] > 0
 
 
+def _call_kwargs(monkeypatch, model):
+    monkeypatch.setattr("app.config.Config.ANTHROPIC_API_KEY", "test-key")
+    monkeypatch.setattr("app.config.Config.ANTHROPIC_MODEL", model)
+    from app.llm.claude_provider import ClaudeProvider
+
+    fake_response = MagicMock(
+        content=[MagicMock(type="text", text="ok")],
+        usage=MagicMock(input_tokens=1, output_tokens=1),
+    )
+    fake_client = MagicMock()
+    fake_client.messages.create.return_value = fake_response
+    with (
+        patch("anthropic.Anthropic", return_value=fake_client),
+        patch("app.ai_usage.record_usage"),
+    ):
+        ClaudeProvider().narrate("system", "user", feature="rule_review_ai_assist")
+    return fake_client.messages.create.call_args.kwargs
+
+
+def test_sonnet_5_5_runs_without_up_front_thinking(monkeypatch):
+    kw = _call_kwargs(monkeypatch, "claude-sonnet-5-5")
+    assert kw["model"] == "claude-sonnet-5-5"
+    assert kw["thinking"] == {"type": "between_tools"}
+    assert "temperature" not in kw
+
+
+def test_older_models_get_no_thinking_parameter(monkeypatch):
+    assert "thinking" not in _call_kwargs(monkeypatch, "claude-opus-4-5")
+
+
 def test_claude_provider_narrate_records_usage_on_failure(monkeypatch):
     monkeypatch.setattr("app.config.Config.ANTHROPIC_API_KEY", "test-key")
     from app.llm.claude_provider import ClaudeProvider
+
     fake_client = MagicMock()
     fake_client.messages.create.side_effect = RuntimeError("rate limited")
-    with patch("anthropic.Anthropic", return_value=fake_client), \
-         patch("app.ai_usage.record_usage") as mock_record:
+    with (
+        patch("anthropic.Anthropic", return_value=fake_client),
+        patch("app.ai_usage.record_usage") as mock_record,
+    ):
         provider = ClaudeProvider()
         with pytest.raises(LLMError):
             provider.narrate("system", "user", feature="rule_review_ai_assist")
@@ -203,8 +254,10 @@ def test_codex_provider_narrate_records_usage_on_success(monkeypatch):
     fake_client = MagicMock()
     fake_client.chat.completions.create.return_value = fake_response
 
-    with patch("openai.OpenAI", return_value=fake_client), \
-         patch("app.ai_usage.record_usage") as mock_record:
+    with (
+        patch("openai.OpenAI", return_value=fake_client),
+        patch("app.ai_usage.record_usage") as mock_record,
+    ):
         provider = CodexProvider()
         provider.narrate("system", "user", feature="rule_review_ai_assist")
 
@@ -224,12 +277,15 @@ def test_ollama_provider_narrate_records_usage_on_success(monkeypatch):
     fake_response = MagicMock()
     fake_response.json.return_value = {
         "message": {"content": "Report text."},
-        "prompt_eval_count": 300, "eval_count": 150,
+        "prompt_eval_count": 300,
+        "eval_count": 150,
     }
     fake_response.raise_for_status.return_value = None
 
-    with patch("requests.post", return_value=fake_response), \
-         patch("app.ai_usage.record_usage") as mock_record:
+    with (
+        patch("requests.post", return_value=fake_response),
+        patch("app.ai_usage.record_usage") as mock_record,
+    ):
         provider = OllamaProvider()
         provider.narrate("system", "user", feature="rule_review_ai_assist")
 
