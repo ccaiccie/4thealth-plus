@@ -103,3 +103,19 @@ def test_fmg8_performance_shape_parses_cpu_and_memory():
 
     assert _parse_cpu(FMG8_PERF, {}, {}) == 28.4
     assert _parse_mem(FMG8_PERF, {}, {}) == 13.5
+
+
+def test_performance_does_not_touch_the_cli_path_when_sys_resource_works():
+    """7.4 / 7.6 answer /sys/resource/performance: behaviour must not change."""
+    from app.fmg_client import FMGClient
+
+    urls = []
+
+    def post(body, timeout=None):
+        urls.append(body["params"][0]["url"])
+        return OK
+
+    c = FMGClient(host="fmg.example.com", token="tok")
+    c._post = post
+    assert c.get_performance() == {"cpu": 12}
+    assert urls == ["/sys/resource/performance"]

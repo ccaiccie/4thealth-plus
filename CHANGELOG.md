@@ -4,6 +4,9 @@ All notable changes to 4THealth+ are documented in this file.
 
 ## [Unreleased]
 
+### FortiManager 8.0 self-test
+- **Changed:** on FortiManager 8.0 and later Admin → API Self-Test reports **Resource usage** as *skipped* ("not used on 8.0") instead of *denied*. FMG 8.0 answers `/sys/resource/usage` and `/sys/audit-log` with -11 for every token, a Super_User included, because the paths do not exist there; the old message pointed at the admin profile, which is not the cause. 7.4 and 7.6 still run the real call, and an unknown version does too. CPU/memory on 8.0 already come from `/cli/global/system/performance`. The audit log (Change Control) is still unavailable on 8.0 and is being traced.
+
 ## [0.3.0] - 2026-12-17
 
 ### Documentation

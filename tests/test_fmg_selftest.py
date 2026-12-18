@@ -9,7 +9,14 @@ class FakeClient:
     """Minimal stand-in for FMGClient: every method the self-test may call."""
 
     def __init__(
-        self, *, adoms=None, devices=None, packages=None, raises=None, degrade=None
+        self,
+        *,
+        adoms=None,
+        devices=None,
+        packages=None,
+        raises=None,
+        degrade=None,
+        version="v7.6.7-build3737 260811 (GA.F)",
     ):
         self.adoms = adoms if adoms is not None else [{"name": "root"}]
         self.devices = devices if devices is not None else [{"name": "fw1"}]
@@ -19,7 +26,7 @@ class FakeClient:
         self.raises = raises or {}  # method name -> exception to raise
         self.degrade = degrade or {}  # op -> {"code":..} recorded as swallowed
         self.degraded = {}
-        self.version = parse_fmg_version("v8.0.2-build0198 261006 (GA.F)")
+        self.version = parse_fmg_version(version)
         self.calls = []
 
     def _call(self, name, value):
@@ -96,8 +103,8 @@ def test_all_ok_reports_version_sample_and_counts():
     from app.fmg_selftest import run_selftest
 
     r = run_selftest(FakeClient())
-    assert r["fmg_version"] == "8.0.2"
-    assert r["train"] == "8.0"
+    assert r["fmg_version"] == "7.6.7"
+    assert r["train"] == "7.6"
     assert r["sample"] == {"adom": "root", "device": "fw1", "package": "pkg1"}
     assert r["summary"]["error"] == 0 and r["summary"]["denied"] == 0
     assert r["summary"]["ok"] == len(r["checks"])
@@ -221,3 +228,34 @@ def test_unreachable_device_is_an_error_and_skips_dependent_proxy_checks():
     # Dependent checks must not even be attempted against a device FMG can't reach.
     assert "get_device_license_status" not in fc.calls
     assert r["summary"]["error"] == 1
+
+
+def test_resource_usage_is_still_checked_on_7_4_and_7_6():
+    from app.fmg_selftest import run_selftest
+
+    for ver in ("v7.4.10-build2859 260301 (GA.F)", "v7.6.7-build3737 260811 (GA.F)"):
+        fc = FakeClient(
+            version=ver,
+            degrade={"get_resource_usage": {"code": -11, "message": "No permission"}},
+        )
+        assert _by_id(run_selftest(fc))["resource_usage"]["status"] == "denied"
+        assert "get_resource_usage" in fc.calls
+
+
+def test_resource_usage_is_not_applicable_on_8_0():
+    from app.fmg_selftest import run_selftest
+
+    fc = FakeClient(version="v8.0.3-build0210 261201 (GA.F)")
+    r = run_selftest(fc)
+    c = _by_id(r)["resource_usage"]
+    assert c["status"] == "skipped" and "8.0" in c["message"]
+    assert "get_resource_usage" not in fc.calls
+    assert r["summary"]["denied"] == 0 and r["summary"]["error"] == 0
+
+
+def test_unknown_version_keeps_the_most_compatible_behaviour():
+    from app.fmg_selftest import run_selftest
+
+    fc = FakeClient()
+    fc.version = None
+    assert _by_id(run_selftest(fc))["resource_usage"]["status"] == "ok"
