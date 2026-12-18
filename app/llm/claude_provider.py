@@ -28,11 +28,19 @@ class ClaudeProvider(LLMProvider):
             import anthropic
 
             client = anthropic.Anthropic(api_key=Config.ANTHROPIC_API_KEY)
+            kwargs: dict = {}
+            if self._model.startswith("claude-sonnet-5-5"):
+                # Sonnet 5.5 thinks up front by default and that counts toward
+                # max_tokens; narration needs none. "between_tools" is its
+                # lowest setting ("disabled" is rejected). Older models would
+                # reject this value, so it is sent for 5.5 only.
+                kwargs["thinking"] = {"type": "between_tools"}
             response = client.messages.create(
                 model=self._model,
                 max_tokens=2048,
                 system=system_prompt,
                 messages=[{"role": "user", "content": user_prompt}],
+                **kwargs,
             )
             text = "".join(
                 block.text

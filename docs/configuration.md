@@ -85,7 +85,7 @@ Powers Rule Validation's AI Assist, Audit Review's AI Summary/AI Explain/PSIRT e
 |---|---|---|
 | `AI_PROVIDER` | `claude` | `claude`, `codex`, or `ollama` |
 | `ANTHROPIC_API_KEY` | — | Required when `AI_PROVIDER=claude` |
-| `ANTHROPIC_MODEL` | `claude-sonnet-4-5` | Claude model name |
+| `ANTHROPIC_MODEL` | `claude-sonnet-5-5` | Claude model name |
 | `OPENAI_API_KEY` | — | Required when `AI_PROVIDER=codex` |
 | `OPENAI_MODEL` | `gpt-5` | Codex/OpenAI model name |
 | `OLLAMA_HOST` | — | Ollama server URL (local or cloud), required when `AI_PROVIDER=ollama` |

@@ -1,10 +1,15 @@
 """Tests for app.llm.pricing.estimate_cost."""
+
 from app.llm.pricing import estimate_cost
 
 
 def test_estimate_cost_known_model():
     cost = estimate_cost("claude", "claude-sonnet-4-5", 1_000_000, 1_000_000)
     assert cost == 3.00 + 15.00
+
+
+def test_estimate_cost_sonnet_5_5():
+    assert estimate_cost("claude", "claude-sonnet-5-5", 1_000_000, 1_000_000) == 12.00
 
 
 def test_estimate_cost_ollama_always_zero():
