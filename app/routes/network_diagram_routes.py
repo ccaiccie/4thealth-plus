@@ -1,12 +1,16 @@
 """Network Diagram tab: /network-diagram page and /api/diagram/* endpoints.
 
-Phase 1 draws FortiManager's copy of the config (``mode: "config"``). Every
-call is a read; see ``app/network_diagram_data.py`` and ``docs/network-diagram.md``.
+``mode: "config"`` draws FortiManager's copy of the config; ``mode: "live"``
+draws the same topology colored by live link and tunnel state. Every call is a
+read; see ``app/network_diagram_data.py`` and ``docs/network-diagram.md``.
 """
+
+import logging
 
 from flask import Blueprint, jsonify, render_template, request, session
 
 from app import inventory, network_diagram_data, registry
+from app.app_logger import app_log
 from app.config import Config
 from app.decorators import check_adom_access, tab_required
 from app.fmg_client import FMGError
@@ -14,6 +18,9 @@ from app.fmg_helpers import make_client
 from app.security import internal_api_error, upstream_api_error
 
 bp = Blueprint("network_diagram", __name__)
+logger = logging.getLogger(__name__)
+
+EXPORT_FORMATS = ("html", "pdf", "print")
 
 registry.register(
     "network_diagram", "🕸️ Network Diagram", "network_diagram.network_diagram_page"
@@ -86,19 +93,16 @@ def diagram_devices(adom: str):
 def diagram_build(adom: str):
     """Build the diagram graph.
 
-    Body: ``{"devices": ["FW-A", "FW-B"], "mode": "config"}``. Live link status
-    (``"mode": "live"``) comes in a later release and is refused for now.
+    Body: ``{"devices": ["FW-A", "FW-B"], "mode": "config" | "live"}``. Live
+    mode reads link and tunnel state from each firewall through FortiManager;
+    it's never cached, because a stored link state isn't live.
     """
     if err := check_adom_access(adom):
         return err
     data = request.get_json(silent=True) or {}
     mode = data.get("mode", "config")
-    if mode == "live":
-        return jsonify(
-            {"error": "Live link status isn't available yet. Use FMG config."}
-        ), 400
-    if mode != "config":
-        return jsonify({"error": 'mode must be "config"'}), 400
+    if mode not in ("config", "live"):
+        return jsonify({"error": 'mode must be "config" or "live"'}), 400
     names = data.get("devices")
     if not isinstance(names, list) or not all(isinstance(n, str) for n in names):
         return jsonify({"error": "devices must be a list of firewall names"}), 400
@@ -115,7 +119,7 @@ def diagram_build(adom: str):
     try:
         with make_client() as client:
             devices = inventory.devices(client, adom) or []
-        graph = network_diagram_data.collect_config(adom, names, devices)
+        graph = network_diagram_data.collect(adom, names, devices, mode)
     except network_diagram_data.UnknownDevices as exc:
         return jsonify(
             {"error": f"Not a firewall in {adom}: {', '.join(exc.names)}"}
@@ -125,3 +129,54 @@ def diagram_build(adom: str):
     except Exception as exc:
         return internal_api_error(_AREA, exc)
     return jsonify(graph)
+
+
+@bp.route("/api/diagram/adoms/<adom>/export-log", methods=["POST"])
+@tab_required("network_diagram")
+def diagram_export_log(adom: str):
+    """Record that a diagram was exported (who, ADOM, firewalls, format, Hide IPs).
+
+    The export itself is built in the browser; this only writes a log line, so
+    a diagram leaving the app as a file or on paper leaves a trace (CIP-011).
+    Body: ``{"format": "html"|"pdf"|"print", "devices": [names], "mode":
+    "config"|"live", "hide_ips": bool}``.
+    """
+    if err := check_adom_access(adom):
+        return err
+    data = request.get_json(silent=True) or {}
+    fmt = data.get("format")
+    if fmt not in EXPORT_FORMATS:
+        return jsonify({"error": 'format must be "html", "pdf" or "print"'}), 400
+    mode = data.get("mode", "config")
+    if mode not in ("config", "live"):
+        return jsonify({"error": 'mode must be "config" or "live"'}), 400
+    names = data.get("devices") or []
+    if not isinstance(names, list):
+        return jsonify({"error": "devices must be a list of firewall names"}), 400
+    names = [n.strip()[:80] for n in names if isinstance(n, str) and n.strip()][
+        : network_diagram_data.MAX_SELECTED
+    ]
+    hide_ips = data.get("hide_ips") is True
+    user = session.get("user", "")
+    app_log(
+        "INFO",
+        _AREA,
+        "Network diagram exported",
+        by=user,
+        adom=adom,
+        format=fmt,
+        mode=mode,
+        hide_ips=hide_ips,
+        devices=names,
+    )
+    logger.info(
+        "Network diagram exported by %s: adom=%s format=%s mode=%s hide_ips=%s "
+        "devices=%s",
+        user,
+        adom,
+        fmt,
+        mode,
+        hide_ips,
+        ",".join(names),
+    )
+    return "", 204

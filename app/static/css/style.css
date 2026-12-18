@@ -3235,5 +3235,28 @@ a:hover { text-decoration: underline; }
 .nd-cloud-line { stroke: var(--text-muted); stroke-width: 1.4; stroke-dasharray: 5 4; fill: none; }
 .nd-cloud-text { font-size: 11px; fill: var(--text-muted); }
 .nd-svg-footer { font-size: 11px; font-weight: 600; fill: var(--text-muted); }
+/* Live mode: link and tunnel state read through FortiManager. */
+.nd-live-dot { stroke: var(--surface); stroke-width: 1.5; fill: var(--text-muted); }
+.nd-live-up .nd-live-dot { fill: var(--success); }
+.nd-live-down .nd-live-dot { fill: var(--danger); }
+.nd-live-down rect { stroke: var(--danger); }
+.nd-live-admin-down .nd-live-dot { fill: var(--text-muted); }
+.nd-link-subnet.nd-status-up, .nd-link-vdom.nd-status-up { stroke: var(--success); }
+.nd-link-ipsec.nd-status-up { stroke: var(--success); stroke-dasharray: none; }
+.nd-status-down { stroke: var(--danger); stroke-dasharray: 3 4; }
+.nd-stub-line.nd-status-up, .nd-stub-box.nd-status-up { stroke: var(--success); }
+.nd-stub-line.nd-status-idle, .nd-stub-box.nd-status-idle { stroke: var(--text-muted); }
+.nd-stub-box.nd-status-down { stroke: var(--danger); }
+.nd-chip-offline rect { stroke: var(--danger); }
+.nd-chip-offline text { fill: var(--danger); }
+.nd-legend-live { display: none; }
+body.nd-mode-live .nd-legend-live { display: inline-flex; }
+.nd-export-menu { position: relative; }
+.nd-export-panel { position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; min-width: 230px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+  box-shadow: 0 6px 18px rgba(0,0,0,.18); padding: .35rem; display: flex; flex-direction: column; }
+.nd-export-panel button { background: none; border: 0; color: var(--text); text-align: left;
+  padding: .4rem .6rem; border-radius: 6px; font-size: .85rem; cursor: pointer; }
+.nd-export-panel button:hover, .nd-export-panel button:focus { background: var(--surface-alt); }
 #ndSvg.nd-has-focus [data-fw]:not(.nd-focus),
 #ndSvg.nd-has-focus .nd-link:not(.nd-focus) { opacity: .22; }

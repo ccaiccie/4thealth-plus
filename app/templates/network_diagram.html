@@ -28,7 +28,7 @@
 
   <div class="nd-seg" role="group" aria-label="Data source">
     <button type="button" class="btn btn-sm nd-seg-btn active" id="ndModeConfig" aria-pressed="true">FMG config</button>
-    <button type="button" class="btn btn-sm nd-seg-btn" id="ndModeLive" aria-pressed="false" disabled title="Live link status comes in a later release">Live</button>
+    <button type="button" class="btn btn-sm nd-seg-btn" id="ndModeLive" aria-pressed="false" title="Color ports, links and tunnels by their live state, read through FortiManager">Live</button>
   </div>
 
   <button type="button" class="btn btn-primary btn-sm" id="ndDraw" disabled>Draw</button>
@@ -42,7 +42,15 @@
     <button type="button" class="btn btn-secondary btn-sm" id="ndFit">Fit</button>
   </div>
 
-  <button type="button" class="btn btn-secondary btn-sm" id="ndExport" disabled title="Export to HTML, PDF and print comes in a later release">Export</button>
+  <div class="nd-export-menu" id="ndExportWrap">
+    <button type="button" class="btn btn-secondary btn-sm" id="ndExport" disabled aria-haspopup="true" aria-expanded="false" aria-controls="ndExportMenu" title="Draw a diagram first">Export &#9662;</button>
+    <div class="nd-export-panel" id="ndExportMenu" role="menu" hidden>
+      <button type="button" role="menuitem" id="ndExportHtml">Download HTML</button>
+      <button type="button" role="menuitem" id="ndExportPdf">Save as PDF</button>
+      <button type="button" role="menuitem" id="ndExportPrint">Print</button>
+      <div class="nd-picker-note">Exports the whole diagram with the handling footer. Hide IPs carries over.</div>
+    </div>
+  </div>
 </div>
 
 <div class="nd-status" id="ndStatus" aria-live="polite">Pick an ADOM and one or more firewalls, then Draw.</div>
@@ -62,6 +70,9 @@
   <span><svg width="34" height="10" aria-hidden="true"><line x1="2" y1="5" x2="32" y2="5" class="nd-link-ipsec"/></svg> IPsec tunnel</span>
   <span><svg width="34" height="10" aria-hidden="true"><line x1="2" y1="5" x2="32" y2="5" class="nd-link-vdom"/></svg> VDOM link</span>
   <span><svg width="34" height="10" aria-hidden="true"><line x1="2" y1="5" x2="32" y2="5" class="nd-stub-line"/></svg> tunnel to a gateway not in this ADOM</span>
+  <span class="nd-legend-live"><svg width="34" height="10" aria-hidden="true"><line x1="2" y1="5" x2="32" y2="5" class="nd-link-subnet nd-status-up"/></svg> up</span>
+  <span class="nd-legend-live"><svg width="34" height="10" aria-hidden="true"><line x1="2" y1="5" x2="32" y2="5" class="nd-link-subnet nd-status-down"/></svg> down</span>
+  <span class="nd-legend-live"><svg width="14" height="10" aria-hidden="true"><circle cx="7" cy="5" r="4" class="nd-live-dot" /></svg> not reported or admin down</span>
 </div>
 
 <div class="nd-footer" id="ndFooter">{{ footer }}</div>
@@ -72,7 +83,9 @@
   window._ndConfig = {
     footer: {{ footer | tojson }},
     maxSelected: {{ max_selected | tojson }},
+    user: {{ session.get('user', '') | tojson }},
   };
 </script>
-<script src="{{ url_for('static', filename='js/network_diagram.js') }}?v=1"></script>
+<script src="{{ url_for('static', filename='js/network_diagram_export.js') }}?v=1"></script>
+<script src="{{ url_for('static', filename='js/network_diagram.js') }}?v=3"></script>
 {% endblock %}

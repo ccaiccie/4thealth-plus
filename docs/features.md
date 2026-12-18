@@ -336,7 +336,7 @@ Block all → block only (service match) → allow only (service match) → allo
 
 ## Network Diagram
 
-Tab key `network_diagram`. Pick an ADOM and up to 12 firewalls and the tab draws them as a topology: ports, aggregates, VLANs and VDOMs with addressing, SD-WAN zone brackets, and lines for shared `/30` or WAN networks, IPsec tunnels and VDOM links. Unpicked firewalls that link to a picked one appear as peers; a generic cloud stands in where no link is found. **Hide IPs** masks every address in the browser before a screenshot, and every drawing carries a handling footer (`NETWORK_DIAGRAM_FOOTER`). All reads are read-only. Phase 1 draws the FortiManager configuration; Live link state and Export are not yet enabled.
+Tab key `network_diagram`. Pick an ADOM and up to 12 firewalls and the tab draws them as a topology: ports, aggregates, VLANs and VDOMs with addressing, SD-WAN zone brackets, and lines for shared `/30` or WAN networks, IPsec tunnels and VDOM links. Unpicked firewalls that link to a picked one appear as peers; a generic cloud stands in where no link is found. **Hide IPs** masks every address in the browser before a screenshot, and every drawing carries a handling footer (`NETWORK_DIAGRAM_FOOTER`). All reads are read-only. **FMG config** draws FortiManager's configuration; **Live** draws the same topology with ports, links and tunnels colored by their state now, read from each firewall through FortiManager (offline firewalls stay in config view with a marker). **Export** downloads a self-contained HTML file or opens a print layout for PDF or paper; the footer goes into every format, Hide IPs carries over, and each export is logged.
 
 ![Illustrative Network Diagram](screenshots/network-diagram-example.svg)
 

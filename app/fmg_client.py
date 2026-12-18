@@ -1837,6 +1837,70 @@ class FMGClient:
             adom, device_name, "/api/v2/monitor/router/ipv4?vdom=*"
         )
 
+    # Network Diagram live mode: link state of every interface, all VDOMs.
+    # include_vlan / include_aggregate ask FortiOS 6.4+ to list those too;
+    # older builds ignore the parameters and list physical ports only.
+    LINK_STATUS_RESOURCE = (
+        "/api/v2/monitor/system/interface?vdom=*"
+        "&include_vlan=true&include_aggregate=true"
+    )
+    IPSEC_STATUS_RESOURCE = "/api/v2/monitor/vpn/ipsec?vdom=*"
+
+    def get_device_link_status(self, adom: str, device_name: str) -> dict:
+        """Live link state per interface: ``{name: {"link": bool, "vdom", "speed"}}``.
+
+        Reads the FortiGate's monitor API through FMG's proxy (all VDOMs).
+        Raises FMGError when FMG or the device refuses, the device is not
+        reachable, or the answer has an unexpected shape, so the Network Diagram
+        can tell "link down" apart from "couldn't ask".
+        """
+        r = self._proxy(adom, device_name, self.LINK_STATUS_RESOURCE)
+        if r.get("proxy_error"):
+            raise FMGError(
+                f"{device_name}: not reachable through FMG "
+                f"({r['proxy_error'].get('message') or r['proxy_error'].get('code')})"
+            )
+        if r.get("rpc_code", 0) != 0:
+            raise FMGError(f"{device_name}: FMG proxy error (code {r['rpc_code']})")
+        if int(r.get("http_status", 200)) >= 400:
+            raise FMGError(f"{device_name}: device returned HTTP {r['http_status']}")
+        payload = r.get("payload")
+        # vdom=* answers [{vdom, results: {name: {...}}}]; one VDOM answers {name: {...}}.
+        if isinstance(payload, dict):
+            chunks = [("root", payload)]
+        elif isinstance(payload, list):
+            chunks = [
+                (str(item.get("vdom") or "root"), item.get("results"))
+                for item in payload
+                if isinstance(item, dict)
+            ]
+        else:
+            raise FMGError(f"{device_name}: unexpected interface status payload")
+        out: dict = {}
+        for vdom, results in chunks:
+            if isinstance(results, dict):
+                rows = list(results.values())
+            elif isinstance(results, list):
+                rows = results
+            else:
+                continue
+            for row in rows:
+                if not isinstance(row, dict):
+                    continue
+                name = str(row.get("name") or row.get("id") or "")
+                if not name or "link" not in row:
+                    continue
+                out[name] = {
+                    "link": bool(row.get("link")),
+                    "vdom": vdom,
+                    "speed": row.get("speed"),
+                }
+        return out
+
+    def get_device_ipsec_status(self, adom: str, device_name: str) -> list:
+        """Live IPsec tunnels (all VDOMs) from the monitor API; raises FMGError."""
+        return self._proxy_strict_list(adom, device_name, self.IPSEC_STATUS_RESOURCE)
+
     def get_device_ntp(self, adom: str, device_name: str) -> dict:
         """Return NTP configuration from the device via FMG proxy.
 
