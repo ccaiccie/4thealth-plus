@@ -21,13 +21,13 @@ from app.fmg_selftest import run_selftest
 FIXTURES = Path(__file__).parent / "fixtures"
 
 # fixture dir -> (train, self-test summary). On 8.0 the /sys/resource/performance
-# and /sys/audit-log paths answer -11 for every token (2 denied; the capture has
-# no recording of the /cli/global/system/performance fallback), and
-# /sys/resource/usage is reported as skipped (not used on 8.0+).
+# path answers -11 for every token (1 denied; the capture has no recording of the
+# /cli/global/system/performance fallback), and /sys/resource/usage and
+# /sys/audit-log are reported as skipped (gone on 8.0+).
 # The 8.0.2 capture predates the Network Diagram's device-database check, so that
 # one call has no recorded answer and replays as an error until it is re-recorded.
 EXPECTED = {
-    "fmg_8.0.2": ("8.0", {"ok": 14, "denied": 2, "error": 1, "skipped": 1}),
+    "fmg_8.0.2": ("8.0", {"ok": 14, "denied": 1, "error": 1, "skipped": 2}),
 }
 
 # Checks a capture is known not to contain (they replay as "error").
@@ -70,7 +70,7 @@ def test_selftest_passes_offline_with_expected_summary(name):
 def test_denied_checks_are_permission_errors_not_empty_data(name):
     report = run_selftest(_client(name))
     denied = {c["id"] for c in report["checks"] if c["status"] == "denied"}
-    assert denied <= {"resource_performance", "audit_log"}
+    assert denied <= {"resource_performance"}
 
 
 def test_8_0_2_device_record_renders_as_v8_0_2():

@@ -248,7 +248,13 @@ class Config:
     # AI Assist (Rule Validation) — LLM provider selection and credentials
     AI_PROVIDER = os.environ.get("AI_PROVIDER", "claude")
     ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")
-    ANTHROPIC_MODEL = os.environ.get("ANTHROPIC_MODEL", "claude-sonnet-4-5")
+    ANTHROPIC_MODEL = os.environ.get("ANTHROPIC_MODEL", "claude-sonnet-5-5")
+    # Optional cheaper model for short, low-stakes features (see
+    # app/llm/claude_provider.py LIGHT_FEATURES); empty = use ANTHROPIC_MODEL.
+    ANTHROPIC_FAST_MODEL = os.environ.get("ANTHROPIC_FAST_MODEL", "")
+    # Reuse identical AI answers for this long (seconds; 0 = off).
+    AI_CACHE_SECONDS = int(os.environ.get("AI_CACHE_SECONDS", "600") or 0)
+    AI_CACHE_MAX = int(os.environ.get("AI_CACHE_MAX", "256") or 256)
     OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "")
     OPENAI_MODEL = os.environ.get("OPENAI_MODEL", "gpt-5")
     OLLAMA_HOST = os.environ.get("OLLAMA_HOST", "")

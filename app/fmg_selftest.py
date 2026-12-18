@@ -260,6 +260,11 @@ _GONE_IN_8_0 = {
         "Not used on FortiManager 8.0 and later: CPU/memory come from "
         "/cli/global/system/performance (see Resource performance)."
     ),
+    "audit_log": (
+        "No API for the admin audit log on FortiManager 8.0 and later "
+        "(/sys/audit-log is gone; the GUI uses a web-session-only path). "
+        "Change Control stays empty on 8.0; 7.4/7.6 are unaffected."
+    ),
 }
 
 

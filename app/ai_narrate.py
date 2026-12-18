@@ -29,7 +29,7 @@ def narrate_payload(
     from app.llm import get_provider
     from app.llm.base import LLMError
 
-    payload_json = json.dumps(payload, default=str)
+    payload_json = json.dumps(payload, default=str, separators=(",", ":"))
     if len(payload_json) > max_chars:
         raise ValueError(
             f"Payload too large to narrate (exceeds {max_chars:,} characters)"
