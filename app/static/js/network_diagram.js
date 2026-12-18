@@ -33,10 +33,19 @@
 
   const IPV4 = /\b(?:\d{1,3}\.){3}\d{1,3}\b/g;
 
+  // Live mode: what a card says when its firewall is drawn from config instead.
+  const LIVE_CHIPS = {
+    offline: "offline · config view",
+    unreachable: "no live data · config view",
+    partial: "tunnels from config",
+  };
+  const LIVE_WORDS = { up: "link up", down: "link down", "admin-down": "admin down" };
+
   const state = {
     adom: "",
     devices: [],
     picked: [],
+    mode: "config", // "config" | "live"
     graph: null,
     hideIps: false,
     showUnaddressed: false,
@@ -191,14 +200,19 @@
     if (!state.adom || !state.picked.length) return;
     togglePicker(false);
     $("ndDraw").disabled = true;
-    setStatus("Reading FortiManager's config for the selected firewalls and their peers…");
+    const live = state.mode === "live";
+    setStatus(
+      live
+        ? "Reading the config, then live link and tunnel state through FortiManager…"
+        : "Reading FortiManager's config for the selected firewalls and their peers…"
+    );
     try {
       state.graph = await getJson(
         `/api/diagram/adoms/${encodeURIComponent(state.adom)}/build`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ devices: state.picked, mode: "config" }),
+          body: JSON.stringify({ devices: state.picked, mode: state.mode }),
         }
       );
       state.focus = null;
@@ -206,16 +220,36 @@
       state.view = null;
       render();
       const peers = state.graph.firewalls.filter((f) => f.peer).length;
-      setStatus(
+      let text =
         `${state.graph.firewalls.length - peers} selected` +
-          (peers ? `, ${peers} peer${peers > 1 ? "s" : ""} pulled in` : "") +
-          `, ${state.graph.links.length} link${state.graph.links.length === 1 ? "" : "s"}.`
-      );
+        (peers ? `, ${peers} peer${peers > 1 ? "s" : ""} pulled in` : "") +
+        `, ${state.graph.links.length} link${state.graph.links.length === 1 ? "" : "s"}.`;
+      if (state.graph.mode === "live") {
+        const down = state.graph.links.filter((l) => l.status === "down").length;
+        const stale = state.graph.firewalls.filter((f) => f.live && !["ok", "partial"].includes(f.live.state)).length;
+        text += ` Live: ${down} link${down === 1 ? "" : "s"} down`;
+        text += stale ? `, ${stale} firewall${stale === 1 ? "" : "s"} shown from config.` : ".";
+      }
+      setStatus(text);
     } catch (err) {
       setStatus(`Couldn't draw the diagram: ${err.message}`, true);
     } finally {
       $("ndDraw").disabled = !state.picked.length;
     }
+  }
+
+  function setMode(mode) {
+    if (state.mode === mode) return;
+    state.mode = mode;
+    for (const [id, m] of [
+      ["ndModeConfig", "config"],
+      ["ndModeLive", "live"],
+    ]) {
+      $(id).classList.toggle("active", m === mode);
+      $(id).setAttribute("aria-pressed", String(m === mode));
+    }
+    document.body.classList.toggle("nd-mode-live", mode === "live");
+    if (state.graph && state.picked.length) draw();
   }
 
   // ── Layout ────────────────────────────────────────────────────────────────
@@ -320,7 +354,9 @@
     renderWarnings();
     if (!graph) return;
     $("ndGenerated").textContent = graph.generated
-      ? `FortiManager config read ${new Date(graph.generated).toLocaleString()}`
+      ? `${graph.mode === "live" ? "Live state read" : "FortiManager config read"} ${new Date(
+          graph.generated
+        ).toLocaleString()}`
       : "";
     const L = layout(graph);
     state.bounds = { x: 0, y: 0, w: L.width, h: L.height };
@@ -415,7 +451,9 @@
     if (fw.peer) cx += chip(card, cx, cy, "peer", "nd-chip-peer") + 5;
     if (fw.in_sync === false) cx += chip(card, cx, cy, "config may differ from device", "nd-chip-warn") + 5;
     if (fw.source === "device") cx += chip(card, cx, cy, "read from device", "nd-chip-muted") + 5;
-    if (fw.error) chip(card, cx, cy, "couldn't read", "nd-chip-warn");
+    if (fw.error) cx += chip(card, cx, cy, "couldn't read", "nd-chip-warn") + 5;
+    const liveChip = LIVE_CHIPS[fw.live && fw.live.state];
+    if (liveChip) chip(card, cx, cy, liveChip, "nd-chip-offline");
     card.addEventListener("click", (ev) => {
       ev.stopPropagation();
       setFocus({ kind: "fw", fw: fw.id });
@@ -477,6 +515,7 @@
     const p = pill.p;
     const cls = ["nd-pill"];
     if (p.status === "down") cls.push("nd-down");
+    if (p.live) cls.push(`nd-live-${p.live}`);
     if (p.type === "loopback") cls.push("nd-loopback");
     if (p.summary) cls.push("nd-summary");
     if (!p.ip && !p.summary) cls.push("nd-unaddressed");
@@ -489,6 +528,11 @@
       "aria-label": p.summary ? `${p.count} VLANs, click to expand` : `Interface ${p.name}`,
     });
     g.appendChild(el("rect", { x: pill.x, y: pill.y, width: pill.w, height: pill.h, rx: 8 }));
+    if (p.live) {
+      const dot = el("circle", { cx: pill.x + pill.w - 2, cy: pill.y + 2, r: 4.5, class: "nd-live-dot" });
+      dot.appendChild(el("title", {}, LIVE_WORDS[p.live] || p.live));
+      g.appendChild(dot);
+    }
     pill.lines.forEach((line, i) => {
       const ty = pill.y + PAD + LINE_H * (i + 1) - 3;
       const text = el("text", { x: pill.x + 10, y: ty, class: line.cls }, mask(line.text));
@@ -610,8 +654,10 @@
           class: "nd-link",
           "data-ends": ends.map((e) => `${e.fw}|${e.iface}`).join(" "),
         });
-        g.appendChild(el("path", { d, class: cls }));
-        const label = link.kind === "subnet" ? link.network : link.name;
+        const live = link.status ? ` nd-status-${link.status}` : "";
+        g.appendChild(el("path", { d, class: cls + live }));
+        let label = link.kind === "subnet" ? link.network : link.name;
+        if (link.status === "down") label += " · down";
         g.appendChild(
           el("text", { x: labelAt.x, y: labelAt.y, class: "nd-link-label", "text-anchor": "middle" }, mask(label))
         );
@@ -631,9 +677,16 @@
       const y = a.y + n * 22 - 8;
       const x2 = a.x + 36;
       const g = el("g", { class: "nd-link nd-stub", "data-ends": key });
-      g.appendChild(el("path", { d: `M${a.x},${a.y} C${a.x + 18},${a.y} ${a.x + 18},${y} ${x2},${y}`, class: "nd-stub-line" }));
-      const label = clip(`${stub.name} → ${stub.label}`, 24);
-      g.appendChild(el("rect", { x: x2, y: y - 9, width: 8 + label.length * 6, height: 17, rx: 8, class: "nd-stub-box" }));
+      const live = stub.status ? ` nd-status-${stub.status}` : "";
+      g.appendChild(
+        el("path", { d: `M${a.x},${a.y} C${a.x + 18},${a.y} ${a.x + 18},${y} ${x2},${y}`, class: "nd-stub-line" + live })
+      );
+      let text = `${stub.name} → ${stub.label}`;
+      if (stub.dialup && stub.status === "up") text = `${stub.name} · ${stub.clients} connected`;
+      else if (stub.status === "idle") text = `${stub.name} · no clients`;
+      else if (stub.status === "down") text = `${stub.name} · down`;
+      const label = clip(text, 24);
+      g.appendChild(el("rect", { x: x2, y: y - 9, width: 8 + label.length * 6, height: 17, rx: 8, class: "nd-stub-box" + live }));
       g.appendChild(el("text", { x: x2 + 5, y: y + 4, class: "nd-stub-text" }, mask(label)));
       gLinks.appendChild(g);
     }
@@ -738,6 +791,7 @@
         row(dl, "Description", p.description);
         row(dl, "Role", p.role);
         row(dl, "Status", p.status === "down" ? "admin down" : "up");
+        if (state.graph.mode === "live") row(dl, "Live", p.live ? LIVE_WORDS[p.live] : "not reported");
         row(dl, "Address", p.ip || (p.mode ? `by ${p.mode}` : "none"));
         row(dl, "Network", p.network);
         for (const s of p.secondary || []) row(dl, "Secondary", s.ip);
@@ -771,9 +825,22 @@
     row(dl, "VLANs", String(fw.counts.vlans));
     row(dl, "IPsec tunnels", String(fw.counts.tunnels));
     row(dl, "Read from", fw.source === "device" ? "the device, through FortiManager" : "FortiManager's device database");
+    if (state.graph.mode === "live") {
+      const words = {
+        ok: "link and tunnel state read now",
+        partial: "ports live, tunnels from config",
+        offline: "FortiManager shows it offline, drawn from config",
+        unreachable: "didn't answer, drawn from config",
+      };
+      row(dl, "Live", words[fw.live && fw.live.state] || "not read");
+    }
     box.appendChild(dl);
     box.appendChild(
-      html("div", "nd-details-note", "Live health (CPU, memory, sessions, link state) comes with Live mode.")
+      html(
+        "div",
+        "nd-details-note",
+        "CPU, memory and sessions are on the Firewalls tab. This panel shows config and link state."
+      )
     );
   }
 
@@ -787,11 +854,14 @@
         .map((e) => `${e.fw} ${e.iface}`)
         .join(", ");
       const what = link.kind === "subnet" ? `Shares ${link.network} with` : link.kind === "ipsec" ? `IPsec ${link.name} to` : `VDOM link to`;
-      items.push(`${what} ${others}`);
+      items.push(`${what} ${others}${link.status ? ` (${link.status})` : ""}`);
     }
     for (const stub of g.stubs || []) {
       if (stub.fw === fwId && stub.iface === iface) {
-        items.push(stub.dialup ? `IPsec ${stub.name}: dial-up` : `IPsec ${stub.name} to ${stub.label} (not in this ADOM)`);
+        let t = stub.dialup ? `IPsec ${stub.name}: dial-up` : `IPsec ${stub.name} to ${stub.label} (not in this ADOM)`;
+        if (stub.status === "up" && stub.dialup) t += `, ${stub.clients} connected`;
+        else if (stub.status) t += `, ${stub.status === "idle" ? "no clients connected" : stub.status}`;
+        items.push(t);
       }
     }
     if (!items.length) return;
@@ -893,6 +963,12 @@
       if (ev.key === "Escape") togglePicker(false);
     });
     $("ndDraw").addEventListener("click", draw);
+    for (const [id, mode] of [
+      ["ndModeConfig", "config"],
+      ["ndModeLive", "live"],
+    ]) {
+      $(id).addEventListener("click", () => setMode(mode));
+    }
     $("ndHideIps").addEventListener("change", (ev) => {
       state.hideIps = ev.target.checked;
       render();

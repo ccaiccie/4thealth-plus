@@ -24,6 +24,8 @@ is unset, demo mode picks a random one at start-up (sessions end on restart).
   `FW-DAL-CORE` (HA pair, two VDOMs, an aggregate with VLANs) and `FW-MSP-EDGE`
   share a `/30` and an IPsec tunnel; `FW-BRANCH-07` is out of sync and has no link
   to the others, so it draws behind a cloud.
+  In **Live** mode they get synthetic link state: the `/30`, one SD-WAN port and
+  one tunnel are down, and two dial-up clients are connected.
 - **Two accounts:**
 
   | User | Role | Sees |

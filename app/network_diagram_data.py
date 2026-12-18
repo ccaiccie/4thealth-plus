@@ -100,7 +100,17 @@ def _base(record: dict) -> dict:
         "sdwan": [],
         "source": "fmg",
         "error": None,
+        "online": _online(record),
     }
+
+
+def _online(record: dict) -> bool | None:
+    """dvmdb ``conn_status``: 1 is connected. None when FMG doesn't say."""
+    status = record.get("conn_status", record.get("connection_status"))
+    try:
+        return int(status) == 1
+    except (TypeError, ValueError):
+        return None
 
 
 def _read_one(adom: str, record: dict, full: bool) -> tuple[dict, str | None]:
@@ -162,6 +172,15 @@ def _read_proxy(client, adom: str, out: dict, full: bool) -> tuple[dict, str | N
     )
 
 
+def collect(
+    adom: str, selected: list[str], devices: list[dict], mode: str = "config"
+) -> dict:
+    """The diagram for *mode*: ``"config"`` or ``"live"``."""
+    if mode == "live":
+        return collect_live(adom, selected, devices)
+    return collect_config(adom, selected, devices)
+
+
 def collect_config(adom: str, selected: list[str], devices: list[dict]) -> dict:
     """Read config for *selected* (names) and peer candidates from *devices*.
 
@@ -195,8 +214,9 @@ def collect_config(adom: str, selected: list[str], devices: list[dict]) -> dict:
             # Peer candidates are read quietly: only the selected firewalls warn.
             warnings.append(warning)
         (chosen if full else peers).append(out)
+    online = {r["name"]: r.get("online") for r in chosen + peers}
 
-    return network_diagram.build_graph(
+    graph = network_diagram.build_graph(
         adom,
         chosen,
         peers,
@@ -204,3 +224,67 @@ def collect_config(adom: str, selected: list[str], devices: list[dict]) -> dict:
         generated=datetime.now(UTC).isoformat(timespec="seconds"),
         warnings=warnings,
     )
+    for fw in graph["firewalls"]:
+        fw["online"] = online.get(fw["id"])
+    return graph
+
+
+def _read_live(adom: str, name: str, online: bool | None) -> tuple[dict, str | None]:
+    """One firewall's live link and tunnel state through FMG's proxy."""
+    if online is False:
+        return {"state": "offline"}, (
+            f"{name}: FortiManager shows it offline, so it's drawn from config."
+        )
+    try:
+        with _make_client() as client:
+            try:
+                links = client.get_device_link_status(adom, name)
+            except Exception as exc:
+                logger.info(
+                    "Network Diagram: live link read failed for %s: %s", name, exc
+                )
+                return {"state": "unreachable"}, (
+                    f"{name}: couldn't read live link state through FortiManager, "
+                    "so it's drawn from config."
+                )
+            try:
+                tunnels = client.get_device_ipsec_status(adom, name)
+            except Exception as exc:
+                logger.info(
+                    "Network Diagram: live IPsec read failed for %s: %s", name, exc
+                )
+                return {"state": "partial", "links": links, "tunnels": None}, (
+                    f"{name}: ports show live state, but tunnel state couldn't be "
+                    "read, so tunnels are drawn from config."
+                )
+    except Exception as exc:
+        logger.warning("Network Diagram: live read failed for %s: %s", name, exc)
+        return {"state": "unreachable"}, (
+            f"{name}: couldn't reach FortiManager for live state, so it's drawn "
+            "from config."
+        )
+    return {"state": "ok", "links": links, "tunnels": tunnels}, None
+
+
+def collect_live(adom: str, selected: list[str], devices: list[dict]) -> dict:
+    """The config diagram, then live link and tunnel state for every firewall drawn.
+
+    The topology still comes from FortiManager's config (see
+    :func:`collect_config`). Then each firewall on the diagram, selected or a
+    pulled-in peer, is asked for its interface link state and IPsec tunnel
+    state through FMG's proxy. A firewall FMG shows offline isn't asked; it and
+    any firewall that doesn't answer stay in config view with a marker. Every
+    call is a read.
+    """
+    graph = collect_config(adom, selected, devices)
+    names = [fw["id"] for fw in graph["firewalls"]]
+    online = {fw["id"]: fw.get("online") for fw in graph["firewalls"]}
+    with ThreadPoolExecutor(max_workers=WORKERS) as pool:
+        results = list(pool.map(lambda n: _read_live(adom, n, online.get(n)), names))
+    live = {}
+    for name, (info, warning) in zip(names, results, strict=True):
+        live[name] = info
+        if warning:
+            graph["warnings"].append(warning)
+    graph["generated"] = datetime.now(UTC).isoformat(timespec="seconds")
+    return network_diagram.apply_live(graph, live)

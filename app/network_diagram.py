@@ -610,3 +610,117 @@ def build_graph(
         "clouds": clouds,
         "warnings": warnings,
     }
+
+
+# ── Live link status ──────────────────────────────────────────────────────────
+
+LIVE_STATES = ("ok", "partial", "offline", "unreachable")
+
+
+def tunnel_states(rows: list | None) -> tuple[dict[str, str], dict[str, int]]:
+    """FortiOS ``monitor/vpn/ipsec`` rows -> ({tunnel: "up"|"down"}, {parent: n}).
+
+    A tunnel is up when any of its phase2 selectors (``proxyid``) is up. Dial-up
+    servers have one child row per connected client, named ``<name>_0`` and so on,
+    with ``parent`` set; those are counted under the parent instead.
+    """
+    states: dict[str, str] = {}
+    children: dict[str, int] = defaultdict(int)
+    for row in rows or []:
+        if not isinstance(row, dict):
+            continue
+        name = _text(row.get("name"))
+        if not name:
+            continue
+        up = any(
+            isinstance(p, dict) and _text(p.get("status")).lower() == "up"
+            for p in row.get("proxyid") or []
+        )
+        parent = _text(row.get("parent"))
+        if parent and parent != name:
+            if up:
+                children[parent] += 1
+            continue
+        states[name] = "up" if up or states.get(name) == "up" else "down"
+    return states, dict(children)
+
+
+def _pill_live(pill: dict, links: dict, parent_live: str | None) -> str | None:
+    if pill.get("status") == "down":
+        return "admin-down"
+    row = links.get(pill["name"])
+    if isinstance(row, dict) and isinstance(row.get("link"), bool):
+        return "up" if row["link"] else "down"
+    if pill["type"] == "loopback":
+        return "up"
+    if pill["type"] == "vlan" and parent_live in ("up", "down", "admin-down"):
+        return "down" if parent_live == "admin-down" else parent_live
+    members = [links.get(m) for m in pill.get("members") or []]
+    known = [m["link"] for m in members if isinstance(m, dict) and "link" in m]
+    if known:
+        return "up" if any(known) else "down"
+    return None
+
+
+def apply_live(graph: dict, live: dict[str, dict]) -> dict:
+    """Mark *graph* (from :func:`build_graph`) with live link state, in place.
+
+    *live* maps a firewall name to ``{"state": one of LIVE_STATES, "links":
+    {iface: {"link": bool}}, "tunnels": [monitor rows] or None}``. A firewall
+    missing from *live*, offline or unreachable keeps its config view: its
+    pills, links and stubs get ``live: None`` and its card says why.
+    """
+    graph["mode"] = "live"
+    per_pill: dict[tuple[str, str], str | None] = {}
+    tunnels: dict[str, dict[str, str]] = {}
+    dialups: dict[str, dict[str, int]] = {}
+    for fw in graph["firewalls"]:
+        info = live.get(fw["id"]) or {"state": "unreachable"}
+        state = info.get("state") if info.get("state") in LIVE_STATES else "unreachable"
+        has_links = state in ("ok", "partial") and isinstance(info.get("links"), dict)
+        fw["live"] = {"state": state}
+        links = info.get("links") if has_links else {}
+        for vdom in fw["vdoms"]:
+            for pill in vdom["interfaces"]:
+                pill["live"] = _pill_live(pill, links, None) if has_links else None
+                per_pill[(fw["id"], pill["name"])] = pill["live"]
+                for child in pill["children"]:
+                    child["live"] = (
+                        _pill_live(child, links, pill["live"]) if has_links else None
+                    )
+                    per_pill[(fw["id"], child["name"])] = child["live"]
+        if state in ("ok", "partial") and info.get("tunnels") is not None:
+            tunnels[fw["id"]], dialups[fw["id"]] = tunnel_states(info["tunnels"])
+
+    for link in graph["links"]:
+        if link["kind"] == "ipsec":
+            seen = [
+                tunnels[e["fw"]].get(n)
+                for e in link["ends"]
+                if e["fw"] in tunnels
+                for n in link["name"].split(" / ")
+            ]
+            link["status"] = (
+                "up" if "up" in seen else "down" if "down" in seen else None
+            )
+            continue
+        ends = [per_pill.get((e["fw"], e["iface"])) for e in link["ends"]]
+        if any(s in ("down", "admin-down") for s in ends):
+            link["status"] = "down"
+        elif ends and all(s == "up" for s in ends):
+            link["status"] = "up"
+        else:
+            link["status"] = None
+
+    for stub in graph["stubs"]:
+        fw = stub["fw"]
+        if fw not in tunnels:
+            stub["status"] = None
+            continue
+        if stub.get("dialup"):
+            count = dialups[fw].get(stub["name"], 0)
+            stub["status"] = "up" if count else "idle"
+            stub["clients"] = count
+        else:
+            stub["status"] = tunnels[fw].get(stub["name"])
+    return graph

@@ -191,7 +191,6 @@ def test_adom_access_is_checked(client):
         ({"devices": "A"}, 400, "list of firewall names"),
         ({"devices": [1]}, 400, "list of firewall names"),
         ({"devices": [" "]}, 400, "at least one"),
-        ({"devices": ["A"], "mode": "live"}, 400, "Live link status"),
         ({"devices": ["A"], "mode": "x"}, 400, "mode must be"),
     ],
 )
@@ -229,6 +228,21 @@ def test_build_returns_graph(client):
     assert resp.status_code == 200
     assert resp.get_json() == graph
     assert cc.call_args.args[:2] == ("Ent-1", ["A"])
+
+
+def test_build_live_mode_reads_live_state(client):
+    graph = {"adom": "Ent-1", "mode": "live", "firewalls": [], "links": []}
+    with (
+        patch(_routes(), return_value=Fake(devices=[{"name": "A"}])),
+        patch("app.inventory.devices", side_effect=lambda c, a: c.get_devices(a)),
+        patch.object(network_diagram_data, "collect_live", return_value=graph) as cl,
+        patch.object(network_diagram_data, "collect_config") as cc,
+    ):
+        resp = _post(client, {"devices": ["A"], "mode": "live"})
+    assert resp.status_code == 200
+    assert resp.get_json()["mode"] == "live"
+    assert cl.call_args.args[:2] == ("Ent-1", ["A"])
+    cc.assert_not_called()
 
 
 def test_build_internal_error_is_generic(client):

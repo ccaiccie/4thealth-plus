@@ -1,7 +1,8 @@
 """Network Diagram tab: /network-diagram page and /api/diagram/* endpoints.
 
-Phase 1 draws FortiManager's copy of the config (``mode: "config"``). Every
-call is a read; see ``app/network_diagram_data.py`` and ``docs/network-diagram.md``.
+``mode: "config"`` draws FortiManager's copy of the config; ``mode: "live"``
+draws the same topology colored by live link and tunnel state. Every call is a
+read; see ``app/network_diagram_data.py`` and ``docs/network-diagram.md``.
 """
 
 from flask import Blueprint, jsonify, render_template, request, session
@@ -86,19 +87,16 @@ def diagram_devices(adom: str):
 def diagram_build(adom: str):
     """Build the diagram graph.
 
-    Body: ``{"devices": ["FW-A", "FW-B"], "mode": "config"}``. Live link status
-    (``"mode": "live"``) comes in a later release and is refused for now.
+    Body: ``{"devices": ["FW-A", "FW-B"], "mode": "config" | "live"}``. Live
+    mode reads link and tunnel state from each firewall through FortiManager;
+    it's never cached, because a stored link state isn't live.
     """
     if err := check_adom_access(adom):
         return err
     data = request.get_json(silent=True) or {}
     mode = data.get("mode", "config")
-    if mode == "live":
-        return jsonify(
-            {"error": "Live link status isn't available yet. Use FMG config."}
-        ), 400
-    if mode != "config":
-        return jsonify({"error": 'mode must be "config"'}), 400
+    if mode not in ("config", "live"):
+        return jsonify({"error": 'mode must be "config" or "live"'}), 400
     names = data.get("devices")
     if not isinstance(names, list) or not all(isinstance(n, str) for n in names):
         return jsonify({"error": "devices must be a list of firewall names"}), 400
@@ -115,7 +113,7 @@ def diagram_build(adom: str):
     try:
         with make_client() as client:
             devices = inventory.devices(client, adom) or []
-        graph = network_diagram_data.collect_config(adom, names, devices)
+        graph = network_diagram_data.collect(adom, names, devices, mode)
     except network_diagram_data.UnknownDevices as exc:
         return jsonify(
             {"error": f"Not a firewall in {adom}: {', '.join(exc.names)}"}

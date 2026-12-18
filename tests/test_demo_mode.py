@@ -355,6 +355,43 @@ def test_demo_network_diagram_draws_the_diagram_fleet(demo_app):
     assert graph["clouds"]
 
 
+def test_demo_network_diagram_live_mode_has_synthetic_link_state(demo_app):
+    client = demo_app.test_client()
+    token = _sign_in(client)
+    resp = client.post(
+        "/api/diagram/adoms/Ent-1/build",
+        json={"devices": ["FW-DAL-CORE", "FW-BRANCH-07"], "mode": "live"},
+        headers={"X-CSRF-Token": token},
+    )
+    assert resp.status_code == 200
+    graph = resp.get_json()
+    assert graph["mode"] == "live"
+    by_id = {f["id"]: f for f in graph["firewalls"]}
+    assert {f["live"]["state"] for f in graph["firewalls"]} == {"ok"}
+    pills = {
+        (fw, p["name"]): p
+        for fw, f in by_id.items()
+        for v in f["vdoms"]
+        for top in v["interfaces"]
+        for p in [top, *top["children"]]
+    }
+    assert pills[("FW-BRANCH-07", "wan2")]["live"] == "down"
+    assert pills[("FW-BRANCH-07", "wan1")]["live"] == "up"
+    assert pills[("FW-DAL-CORE", "port6")]["live"] == "admin-down"
+    assert pills[("FW-DAL-CORE", "vlan110")]["live"] == "up"
+    # The DAL-MSP back-to-back /30 is down (MSP port1 reports no link) ...
+    subnet = next(lk for lk in graph["links"] if lk.get("network") == "192.0.2.0/30")
+    assert subnet["status"] == "down"
+    # ... while the tunnel over wan1 is up, and two dial-up clients are connected.
+    tunnel = next(lk for lk in graph["links"] if lk["kind"] == "ipsec")
+    assert tunnel["status"] == "up"
+    dialup = next(s for s in graph["stubs"] if s.get("dialup"))
+    assert (dialup["status"], dialup["clients"]) == ("up", 2)
+    assert any(
+        lk["status"] == "up" for lk in graph["links"] if lk["kind"] == "vdom-link"
+    )
+
+
 def test_demo_viewer_has_the_network_diagram_tab(demo_app):
     client = demo_app.test_client()
     token = _sign_in(client, "demo-viewer")

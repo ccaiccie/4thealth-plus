@@ -36,6 +36,10 @@ class FakeClient:
     proxy_fail: ClassVar[set] = set()
     interfaces: ClassVar[dict] = {}
     ipsec: ClassVar[dict] = {}
+    links: ClassVar[dict] = {}
+    tunnels: ClassVar[dict] = {}
+    live_fail: ClassVar[set] = set()
+    ipsec_fail: ClassVar[set] = set()
 
     def __enter__(self):
         return self
@@ -71,6 +75,18 @@ class FakeClient:
         self._log("proxy_ipsec", device)
         return []
 
+    def get_device_link_status(self, adom, device):
+        self._log("live_if", device)
+        if device in self.live_fail:
+            raise FMGError("no tunnel")
+        return self.links.get(device, {})
+
+    def get_device_ipsec_status(self, adom, device):
+        self._log("live_ipsec", device)
+        if device in self.ipsec_fail:
+            raise FMGError("denied", code=-11)
+        return self.tunnels.get(device, [])
+
 
 @pytest.fixture
 def fake(monkeypatch):
@@ -79,6 +95,10 @@ def fake(monkeypatch):
     FakeClient.proxy_fail = set()
     FakeClient.interfaces = {}
     FakeClient.ipsec = {}
+    FakeClient.links = {}
+    FakeClient.tunnels = {}
+    FakeClient.live_fail = set()
+    FakeClient.ipsec_fail = set()
     monkeypatch.setattr(ndd, "_make_client", FakeClient)
     return FakeClient
 
@@ -181,3 +201,75 @@ def test_ha_members_and_mgmt_vdom_reach_the_graph(fake):
     assert fw["ha"] == {"mode": "a-p", "members": ["A-1", "A-2"]}
     assert fw["mgmt_vdom"] == "ot"
     assert ("db_ipsec", "A", "ot") in fake.calls
+
+
+# ── Live mode ─────────────────────────────────────────────────────────────────
+
+B30 = ["192.0.2.2", "255.255.255.252"]
+
+
+def _pair(fake):
+    fake.interfaces = {
+        "A": [{"name": "port5", "type": "physical", "vdom": ["root"], "ip": M30}],
+        "B": [{"name": "port1", "type": "physical", "vdom": ["root"], "ip": B30}],
+    }
+
+
+def _pill(graph, fw, name):
+    f = next(x for x in graph["firewalls"] if x["id"] == fw)
+    return next(p for v in f["vdoms"] for p in v["interfaces"] if p["name"] == name)
+
+
+def test_live_mode_reads_every_drawn_firewall_and_colors_the_link(fake):
+    _pair(fake)
+    fake.links = {"A": {"port5": {"link": True}}, "B": {"port1": {"link": False}}}
+    g = ndd.collect_live("Ent-1", ["A"], [_dev("A", conn_status=1), _dev("B")])
+    assert g["mode"] == "live"
+    assert {c[1] for c in fake.calls if c[0] == "live_if"} == {"A", "B"}
+    assert _pill(g, "A", "port5")["live"] == "up"
+    assert _pill(g, "B", "port1")["live"] == "down"
+    assert g["links"][0]["status"] == "down"
+    assert [f["live"]["state"] for f in g["firewalls"]] == ["ok", "ok"]
+    assert not g["warnings"]
+
+
+def test_live_mode_skips_an_offline_firewall(fake):
+    _pair(fake)
+    fake.links = {"A": {"port5": {"link": True}}}
+    g = ndd.collect_live(
+        "Ent-1", ["A"], [_dev("A", conn_status=1), _dev("B", conn_status=2)]
+    )
+    assert ("live_if", "B") not in {c[:2] for c in fake.calls}
+    b = next(f for f in g["firewalls"] if f["id"] == "B")
+    assert b["live"]["state"] == "offline"
+    assert _pill(g, "B", "port1")["live"] is None
+    assert g["links"][0]["status"] is None
+    assert any("B: FortiManager shows it offline" in w for w in g["warnings"])
+
+
+def test_live_mode_marks_an_unreachable_firewall(fake):
+    _pair(fake)
+    fake.live_fail = {"A"}
+    g = ndd.collect_live("Ent-1", ["A"], [_dev("A")])
+    assert g["firewalls"][0]["live"]["state"] == "unreachable"
+    assert any("couldn't read live link state" in w for w in g["warnings"])
+    assert not [c for c in fake.calls if c == ("live_ipsec", "A")]
+
+
+def test_live_mode_tunnel_read_failure_is_partial(fake):
+    _pair(fake)
+    fake.links = {"A": {"port5": {"link": True}}}
+    fake.ipsec_fail = {"A"}
+    g = ndd.collect_live("Ent-1", ["A"], [_dev("A")])
+    assert g["firewalls"][0]["live"]["state"] == "partial"
+    assert _pill(g, "A", "port5")["live"] == "up"
+    assert any("tunnel state couldn't be read" in w for w in g["warnings"])
+
+
+def test_collect_dispatches_on_mode(fake, monkeypatch):
+    seen = []
+    monkeypatch.setattr(ndd, "collect_live", lambda *a: seen.append("live") or {})
+    monkeypatch.setattr(ndd, "collect_config", lambda *a: seen.append("cfg") or {})
+    ndd.collect("Ent-1", ["A"], [], "live")
+    ndd.collect("Ent-1", ["A"], [])
+    assert seen == ["live", "cfg"]
