@@ -334,6 +334,14 @@ Block all → block only (service match) → allow only (service match) → allo
 
 ---
 
+## Network Diagram
+
+Tab key `network_diagram`. Pick an ADOM and up to 12 firewalls and the tab draws them as a topology: ports, aggregates, VLANs and VDOMs with addressing, SD-WAN zone brackets, and lines for shared `/30` or WAN networks, IPsec tunnels and VDOM links. Unpicked firewalls that link to a picked one appear as peers; a generic cloud stands in where no link is found. **Hide IPs** masks every address in the browser before a screenshot, and every drawing carries a handling footer (`NETWORK_DIAGRAM_FOOTER`). All reads are read-only. Phase 1 draws the FortiManager configuration; Live link state and Export are not yet enabled.
+
+![Illustrative Network Diagram](screenshots/network-diagram-example.svg)
+
+*Illustrative example with fictional names and addresses.* Full guide: [network-diagram.md](network-diagram.md).
+
 ## Map (Beta)
 
 Renders all managed FortiGate devices on an interactive OpenStreetMap base layer using Leaflet and the MarkerCluster plugin.

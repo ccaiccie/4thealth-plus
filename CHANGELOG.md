@@ -4,6 +4,14 @@ All notable changes to 4THealth+ are documented in this file.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-17
+
+### Documentation
+- **Changed:** README now lists FortiManager **8.0.x** as tested (8.0.3 verified against a lab FortiManager) beside 7.4.x and 7.6.x, and shows an illustrative Network Diagram image (`docs/screenshots/network-diagram-example.svg`, fictional names and addresses). `docs/features.md` and `docs/network-diagram.md` gained the Network Diagram section and the same image.
+
+### FortiManager 8.0 compatibility
+- **Fixed:** FMG CPU/memory (Infrastructure page, non-SNMP path) on FortiManager 8.0.3. `/sys/resource/performance` and `/sys/resource/usage` answer -11 even for a Super_User token; `get_performance()` now falls back to `/cli/global/system/performance` and the parsers read its shape. `/sys/audit-log` (Change Control) is still refused on 8.0.3 and has no replacement yet.
+
 ### Network Diagram (phase 1: FMG config)
 - **Added: Network Diagram tab** (`network_diagram`). Pick an ADOM and up to 12 firewalls and see them as a topology: ports, aggregates, VLANs and VDOMs with host IP and network, SD-WAN zone brackets, and lines for shared `/30` or WAN networks, IPsec tunnels (both directions drawn as one) and VDOM links. Unpicked firewalls that link to a picked one are drawn as peers; tunnels to other gateways and dial-up tunnels as stubs; a generic cloud sits between firewalls with no link found. Click to highlight and see details, zoom, pan, **Hide IPs**, **Show unaddressed**. See [docs/network-diagram.md](docs/network-diagram.md).
 - **Reads FortiManager's device database** (`/pm/config/device/...`), so offline firewalls still draw; falls back to the proxy and marks the card when that read fails. Out-of-sync firewalls are flagged. New client calls `get_device_db_interfaces`, `get_device_db_ipsec_phase1`, `get_device_db_sdwan_members`, and a matching **API Self-Test** check.
