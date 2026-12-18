@@ -17,6 +17,11 @@ All notable changes to 4THealth+ are documented in this file.
 - **Not stored:** live state is read on each **Draw** and never cached. The details panel shows the live state of a port or firewall; CPU, memory and sessions stay on the Firewalls tab.
 - **Demo mode:** synthetic live state for the diagram fleet (one `/30` link, one SD-WAN port and one tunnel down, two dial-up clients connected), set by `live_down`, `tunnels_down` and `dialup_clients` in `app/demo_data/network_diagram.json`.
 
+## [0.3.1] - 2026-12-17
+
+### FortiManager 8.0 self-test
+- **Changed:** on FortiManager 8.0 and later Admin → API Self-Test reports **Resource usage** as *skipped* ("not used on 8.0") instead of *denied*. FMG 8.0 answers `/sys/resource/usage` and `/sys/audit-log` with -11 for every token, a Super_User included, because the paths do not exist there; the old message pointed at the admin profile, which is not the cause. 7.4 and 7.6 still run the real call, and an unknown version does too. CPU/memory on 8.0 already come from `/cli/global/system/performance`. The audit log (Change Control) is still unavailable on 8.0 and is being traced.
+
 ## [0.3.0] - 2026-12-17
 
 ### Documentation
