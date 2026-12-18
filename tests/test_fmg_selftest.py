@@ -253,6 +253,23 @@ def test_resource_usage_is_not_applicable_on_8_0():
     assert r["summary"]["denied"] == 0 and r["summary"]["error"] == 0
 
 
+def test_audit_log_is_not_available_on_8_0_but_still_runs_on_7_x():
+    from app.fmg_selftest import run_selftest
+
+    fc = FakeClient(version="v8.0.3-build0210 261201 (GA.F)")
+    r = run_selftest(fc)
+    c = _by_id(r)["audit_log"]
+    assert c["status"] == "skipped" and "8.0" in c["message"]
+    assert "get_audit_log" not in fc.calls
+    assert r["summary"]["denied"] == 0
+
+    fc76 = FakeClient(
+        degrade={"get_audit_log": {"code": -11, "message": "No permission"}}
+    )
+    assert _by_id(run_selftest(fc76))["audit_log"]["status"] == "denied"
+    assert "get_audit_log" in fc76.calls
+
+
 def test_unknown_version_keeps_the_most_compatible_behaviour():
     from app.fmg_selftest import run_selftest
 

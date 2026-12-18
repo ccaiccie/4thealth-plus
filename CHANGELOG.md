@@ -4,6 +4,9 @@ All notable changes to 4THealth+ are documented in this file.
 
 ## [Unreleased]
 
+### FortiManager 8.0 (audit log)
+- **Changed:** on FortiManager 8.0 and later Admin → API Self-Test reports **Audit log** as *skipped* ("no API on 8.0") instead of *denied*. FMG 8.0.3 has no API path for the admin audit log: `/sys/audit-log` answers -11 for every token, and the FMG GUI reads it through `/gui/sys/event-log`, which only works inside a web session (the API answers -6 "Invalid url"). **Change Control therefore stays empty on 8.0**; 7.4 and 7.6 are unchanged and still run the real call. Decision: leave it empty and document it rather than approximate it from task history.
+
 ## [0.4.0] - 2026-12-18
 
 ### Network Diagram (fix)
