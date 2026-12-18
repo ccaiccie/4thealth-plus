@@ -4,6 +4,8 @@ All notable changes to 4THealth+ are documented in this file.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-18
+
 ### AI Assist (efficiency)
 - **Added: identical AI requests are answered from a short-lived cache** (`AI_CACHE_SECONDS`, default 600, `0` = off; `AI_CACHE_MAX` entries, default 256). Clicking Explain twice on the same finding, or two people opening the same report, costs one call. The key covers the provider, model, system prompt and payload, so changed data is always a fresh call; only successful answers are kept; in memory only, per process.
 - **Added: optional cheaper model for short features** (`ANTHROPIC_FAST_MODEL`, for example `claude-haiku-5-5`). Used only for natural-language Rule Lookup input, Rule Hygiene Explain, Zone query Explain and the host-metrics summary; reports and change summaries always use `ANTHROPIC_MODEL`. Empty (default) changes nothing.
