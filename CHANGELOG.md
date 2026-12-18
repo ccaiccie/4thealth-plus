@@ -4,6 +4,9 @@ All notable changes to 4THealth+ are documented in this file.
 
 ## [Unreleased]
 
+### Network Diagram (fix)
+- **Fixed:** the **Export** menu showed open as soon as the page loaded, before anything was drawn and while the Export button was still greyed out. Its `display: flex` rule beat the `hidden` attribute; a `[hidden]` rule now keeps it closed, and the menu never opens while Export is disabled. It still closes on picking an option, clicking outside it, or Escape.
+
 ### Network Diagram (phase 3: Export)
 - **Added: Export.** After drawing, **Export** offers **Download HTML**, **Save as PDF** and **Print**, each covering the whole diagram. The HTML file is self-contained (opens offline, with zoom, pan and Fit) and named `network-diagram-<ADOM>-<yyyymmdd-hhmm>.html`. PDF and Print use the browser's print dialog on a landscape layout with the header and footer on every page; wide diagrams split into pages of three firewall columns at one scale. Exports always use the light theme. See [docs/network-diagram.md](docs/network-diagram.md#export).
 - **The BCSI / CIP-011 footer (`NETWORK_DIAGRAM_FOOTER`) goes into every format**, with a header naming the ADOM, firewalls, config or live, read time, who exported and when.

@@ -880,7 +880,7 @@
 
   function toggleExport(open) {
     const panel = $("ndExportMenu");
-    const show = open === undefined ? panel.hidden : open;
+    const show = (open === undefined ? panel.hidden : open) && !$("ndExport").disabled;
     panel.hidden = !show;
     $("ndExport").setAttribute("aria-expanded", String(show));
   }

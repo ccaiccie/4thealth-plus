@@ -3255,6 +3255,8 @@ body.nd-mode-live .nd-legend-live { display: inline-flex; }
 .nd-export-panel { position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; min-width: 230px;
   background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
   box-shadow: 0 6px 18px rgba(0,0,0,.18); padding: .35rem; display: flex; flex-direction: column; }
+/* display:flex above would beat the hidden attribute, so say it again. */
+.nd-export-panel[hidden] { display: none; }
 .nd-export-panel button { background: none; border: 0; color: var(--text); text-align: left;
   padding: .4rem .6rem; border-radius: 6px; font-size: .85rem; cursor: pointer; }
 .nd-export-panel button:hover, .nd-export-panel button:focus { background: var(--surface-alt); }
