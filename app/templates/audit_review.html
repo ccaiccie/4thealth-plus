@@ -342,7 +342,20 @@
   </div>
   <div id="logUsageSvcNotEval" class="text-muted" style="font-size:.82rem;margin:.5rem 0 1.5rem"></div>
 
-  <button class="btn btn-sm" id="logUsageExportCsvBtn">&#8659; CSV</button>
+  <h4>Observed in Logs</h4>
+  <div class="text-muted" style="font-size:.82rem;margin-bottom:.5rem">Distinct values FortiAnalyzer logged for this rule in the selected range, whether or not they match a configured member above.</div>
+  <div class="table-wrapper">
+    <table class="data-table">
+      <thead><tr><th>Sources</th><th>Destinations</th><th>Ports</th></tr></thead>
+      <tbody><tr>
+        <td id="logUsageObsSrc" style="vertical-align:top"></td>
+        <td id="logUsageObsDst" style="vertical-align:top"></td>
+        <td id="logUsageObsPort" style="vertical-align:top"></td>
+      </tr></tbody>
+    </table>
+  </div>
+
+  <button class="btn btn-sm" id="logUsageExportCsvBtn" style="margin-top:1rem">&#8659; CSV</button>
 </div>
 
 <!-- ── PSIRT Advisory Assessment ──────────────────────────────────────────── -->

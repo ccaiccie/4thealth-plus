@@ -1634,6 +1634,18 @@ function renderLogUsageResults(result) {
   renderNotEval(result.source.not_evaluated, 'logUsageSrcNotEval');
   renderNotEval(result.destination.not_evaluated, 'logUsageDstNotEval');
   renderNotEval(result.service.not_evaluated, 'logUsageSvcNotEval');
+
+  const obs = result.observed || {};
+  const renderObs = (values, elId) => {
+    const list = values || [];
+    document.getElementById(elId).innerHTML = list.length
+      ? `<div class="text-muted" style="font-size:.78rem">${list.length} distinct</div>` +
+        list.map(v => `<div>${esc(String(v))}</div>`).join('')
+      : '<span class="text-muted">None</span>';
+  };
+  renderObs(obs.sources, 'logUsageObsSrc');
+  renderObs(obs.destinations, 'logUsageObsDst');
+  renderObs(obs.ports, 'logUsageObsPort');
 }
 
 async function runLogUsageCheck() {
@@ -1699,6 +1711,11 @@ function exportLogUsageCsv() {
   addRows('Source', r.source.evaluated, 'value');
   addRows('Destination', r.destination.evaluated, 'value');
   addRows('Service', r.service.evaluated, 'port');
+  const obs = r.observed || {};
+  [['Observed source', obs.sources], ['Observed destination', obs.destinations],
+   ['Observed port', obs.ports]].forEach(([section, values]) => {
+    (values || []).forEach(v => lines.push(`${_csvField(section)},,${_csvField(v)},`));
+  });
   const blob = new Blob([lines.join('\n')], { type: 'text/csv' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
