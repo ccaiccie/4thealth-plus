@@ -5,7 +5,7 @@ All notable changes to 4THealth+ are documented in this file.
 ## [Unreleased]
 
 ### Log-Based Rule Review
-- **Added: "Observed in Logs" section.** The result now lists the distinct source IPs, destination IPs and ports FortiAnalyzer logged for the rule, even when the rule's own members are subnets, `all` or `ALL` and cannot be judged used/unused. Included in the CSV export. Read-only; the used/unused verdicts are unchanged.
+- **Added: "Observed in Logs" section.** The result now lists the distinct source IPs, destination IPs and ports FortiAnalyzer logged for the rule, even when the rule's own members are subnets, `all` or `ALL` and cannot be judged used/unused. Included in the CSV export. Each column paginates on its own (10/25/50/100 per page). Read-only; the used/unused verdicts are unchanged.
 
 ## [0.5.0] - 2026-12-18
 
