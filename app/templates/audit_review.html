@@ -342,7 +342,30 @@
   </div>
   <div id="logUsageSvcNotEval" class="text-muted" style="font-size:.82rem;margin:.5rem 0 1.5rem"></div>
 
-  <button class="btn btn-sm" id="logUsageExportCsvBtn">&#8659; CSV</button>
+  <h4>Observed in Logs</h4>
+  <div class="text-muted" style="font-size:.82rem;margin-bottom:.5rem">Distinct values FortiAnalyzer logged for this rule in the selected range, whether or not they match a configured member above.</div>
+  <div class="table-controls" style="margin-bottom:.5rem">
+    <label for="logUsageObsPageSize" class="text-muted" style="font-size:.82rem">Show</label>
+    <select id="logUsageObsPageSize" class="form-select-sm">
+      <option value="10">10</option>
+      <option value="25" selected>25</option>
+      <option value="50">50</option>
+      <option value="100">100</option>
+    </select>
+    <span class="text-muted" style="font-size:.82rem">per column</span>
+  </div>
+  <div class="table-wrapper">
+    <table class="data-table">
+      <thead><tr><th>Sources</th><th>Destinations</th><th>Ports</th></tr></thead>
+      <tbody><tr>
+        <td style="vertical-align:top"><div id="logUsageObsSrc"></div><div class="pagination" id="logUsageObsSrcPager"></div></td>
+        <td style="vertical-align:top"><div id="logUsageObsDst"></div><div class="pagination" id="logUsageObsDstPager"></div></td>
+        <td style="vertical-align:top"><div id="logUsageObsPort"></div><div class="pagination" id="logUsageObsPortPager"></div></td>
+      </tr></tbody>
+    </table>
+  </div>
+
+  <button class="btn btn-sm" id="logUsageExportCsvBtn" style="margin-top:1rem">&#8659; CSV</button>
 </div>
 
 <!-- ── PSIRT Advisory Assessment ──────────────────────────────────────────── -->
