@@ -402,7 +402,10 @@ evaluable single host (`/32` address object) or single discrete TCP/UDP
 port vs. an informational "not evaluated" object, resolves the
 package's device scope via the existing `FMGClient.get_pkg_scope_members()`,
 calls `app.log_usage_client.get_rule_log_usage()`, and diffs configured
-members against the observed sets. `days` is always clamped server-side
+members against the observed sets. The result also carries `observed`
+(`sources`, `destinations`, `ports`: the sorted distinct values 4tlog returned),
+shown as the "Observed in Logs" section so a rule of subnets/`all`/`ALL` still
+shows what actually hit it. `days` is always clamped server-side
 to [1, 60]. Raises `LogHygieneError` for a stale/renamed rule id or a
 package with no device scope; `app.log_usage_client.LogUsageError` for
 any 4tlog-side failure (not configured, unreachable, unauthorized) — both

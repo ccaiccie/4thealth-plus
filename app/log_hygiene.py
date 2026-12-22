@@ -218,6 +218,13 @@ def check_rule_log_usage(adom: str, pkg: str, policy_id: int, days: int) -> dict
         if str(p).strip().lstrip("-").isdigit()
     }
 
+    def _ip_sort_key(ip: str):
+        try:
+            addr = ipaddress.ip_address(ip)
+            return (0, addr.version, int(addr))
+        except ValueError:
+            return (1, 0, ip)
+
     def _mark(evaluated: list[dict], key: str, observed: set) -> list[dict]:
         return [
             {**m, "status": "used" if m[key] in observed else "unused"}
@@ -243,5 +250,12 @@ def check_rule_log_usage(adom: str, pkg: str, policy_id: int, days: int) -> dict
         "service": {
             "evaluated": _mark(svc_eval, "port", observed_ports),
             "not_evaluated": svc_not_eval,
+        },
+        # Distinct values 4tlog saw for this rule, shown as-is. Useful when
+        # the rule's own members are subnets/all/ALL and so can't be judged.
+        "observed": {
+            "sources": sorted(observed_srcips, key=_ip_sort_key),
+            "destinations": sorted(observed_dstips, key=_ip_sort_key),
+            "ports": sorted(observed_ports),
         },
     }

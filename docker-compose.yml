@@ -32,6 +32,7 @@ services:
       - COLLECTOR_DB_PATH=/app/data/collector_state.db
     volumes:
       - ./users.json:/app/users.json:rw
+      - ./log_source_config.json:/app/log_source_config.json:rw
       - ./groups.json:/app/groups.json:rw
       - ./infra_targets.json:/app/infra_targets.json:ro
       - ./policy_db.json:/app/policy_db.json:rw

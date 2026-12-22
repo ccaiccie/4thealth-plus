@@ -1634,6 +1634,48 @@ function renderLogUsageResults(result) {
   renderNotEval(result.source.not_evaluated, 'logUsageSrcNotEval');
   renderNotEval(result.destination.not_evaluated, 'logUsageDstNotEval');
   renderNotEval(result.service.not_evaluated, 'logUsageSvcNotEval');
+
+  const obs = result.observed || {};
+  _logUsageObs.sources.values = obs.sources || [];
+  _logUsageObs.destinations.values = obs.destinations || [];
+  _logUsageObs.ports.values = obs.ports || [];
+  Object.values(_logUsageObs).forEach(c => { c.page = 1; });
+  renderLogUsageObserved();
+}
+
+/* ── Observed in Logs: per-column pagination ────────────────────────────────── */
+const _logUsageObs = {
+  sources:      { values: [], page: 1, listId: 'logUsageObsSrc',  pagerId: 'logUsageObsSrcPager' },
+  destinations: { values: [], page: 1, listId: 'logUsageObsDst',  pagerId: 'logUsageObsDstPager' },
+  ports:        { values: [], page: 1, listId: 'logUsageObsPort', pagerId: 'logUsageObsPortPager' },
+};
+let _logUsageObsPageSize = 25;
+
+function renderLogUsageObserved() {
+  Object.entries(_logUsageObs).forEach(([key, c]) => {
+    const total = c.values.length;
+    const pages = Math.max(1, Math.ceil(total / _logUsageObsPageSize));
+    c.page = Math.min(Math.max(1, c.page), pages);
+    const start = (c.page - 1) * _logUsageObsPageSize;
+    const slice = c.values.slice(start, start + _logUsageObsPageSize);
+    document.getElementById(c.listId).innerHTML = total
+      ? `<div class="text-muted" style="font-size:.78rem">${total} distinct` +
+        (pages > 1 ? ` &middot; ${start + 1}&ndash;${start + slice.length}` : '') + '</div>' +
+        slice.map(v => `<div>${esc(String(v))}</div>`).join('')
+      : '<span class="text-muted">None</span>';
+
+    const pg = document.getElementById(c.pagerId);
+    if (pages <= 1) { pg.innerHTML = ''; return; }
+    const btn = (label, page, disabled, active) =>
+      `<button class="pg-btn${active ? ' active' : ''}" data-obs="${key}" data-opage="${page}" ${disabled ? 'disabled' : ''}>${label}</button>`;
+    let html = btn('&laquo;&laquo;', 1, c.page === 1, false);
+    html += btn('&lsaquo;', c.page - 1, c.page === 1, false);
+    const s = Math.max(1, c.page - 2), e = Math.min(pages, s + 4);
+    for (let i = s; i <= e; i++) html += btn(i, i, false, i === c.page);
+    html += btn('&rsaquo;', c.page + 1, c.page === pages, false);
+    html += btn('&raquo;&raquo;', pages, c.page === pages, false);
+    pg.innerHTML = html;
+  });
 }
 
 async function runLogUsageCheck() {
@@ -1699,6 +1741,11 @@ function exportLogUsageCsv() {
   addRows('Source', r.source.evaluated, 'value');
   addRows('Destination', r.destination.evaluated, 'value');
   addRows('Service', r.service.evaluated, 'port');
+  const obs = r.observed || {};
+  [['Observed source', obs.sources], ['Observed destination', obs.destinations],
+   ['Observed port', obs.ports]].forEach(([section, values]) => {
+    (values || []).forEach(v => lines.push(`${_csvField(section)},,${_csvField(v)},`));
+  });
   const blob = new Blob([lines.join('\n')], { type: 'text/csv' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -1727,6 +1774,19 @@ document.addEventListener('DOMContentLoaded', function () {
 
   document.getElementById('logUsageRunBtn').addEventListener('click', runLogUsageCheck);
   document.getElementById('logUsageExportCsvBtn').addEventListener('click', exportLogUsageCsv);
+  document.getElementById('logUsageObsPageSize').addEventListener('change', e => {
+    _logUsageObsPageSize = parseInt(e.target.value, 10) || 25;
+    Object.values(_logUsageObs).forEach(c => { c.page = 1; });
+    renderLogUsageObserved();
+  });
+  document.getElementById('logUsageResults').addEventListener('click', e => {
+    const b = e.target.closest('button[data-opage]');
+    if (!b || b.disabled) return;
+    const col = _logUsageObs[b.dataset.obs];
+    if (!col) return;
+    col.page = parseInt(b.dataset.opage, 10);
+    renderLogUsageObserved();
+  });
 });
 
 

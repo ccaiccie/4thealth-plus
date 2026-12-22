@@ -166,3 +166,38 @@ def test_check_rule_log_usage_log_usage_error_propagates():
          patch("app.log_hygiene.get_rule_log_usage", side_effect=LogUsageError("unreachable")):
         with pytest.raises(LogUsageError, match="unreachable"):
             check_rule_log_usage("ADOM", "pkg", 1, 30)
+
+
+def test_check_rule_log_usage_returns_observed_values_for_catch_all_rule():
+    """A rule made only of subnets/all/ALL has nothing to judge, but the
+    distinct values seen in the logs are still returned, sorted."""
+    from app.log_hygiene import check_rule_log_usage
+    policies = [{
+        "policyid": 2, "name": "Wifi",
+        "srcaddr": [{"name": "Host-10.1.1.0-24"}],
+        "dstaddr": [{"name": "all"}],
+        "service": [{"name": "ALL"}],
+    }]
+    addr_objects = [
+        {"name": "Host-10.1.1.0-24", "subnet": "10.1.1.0 255.255.255.0"},
+        {"name": "all", "subnet": "0.0.0.0 0.0.0.0"},
+    ]
+    client = _mock_client(policies=policies, addr_objects=addr_objects,
+                          svc_objects=[{"name": "ALL", "protocol": "IP"}])
+    usage = {
+        "srcips": ["10.1.1.2"],
+        "dstips": ["209.85.200.94", "160.79.104.10", "192.168.40.1"],
+        "dstports": [443, "53", 443],
+        "time_range": {}, "log_count": 3, "truncated": False,
+        "devices_queried": ["FW01"], "devices_not_found": [],
+    }
+    with patch("app.log_hygiene.make_client", return_value=client), \
+         patch("app.log_hygiene.get_rule_log_usage", return_value=usage):
+        result = check_rule_log_usage("ADOM", "pkg", 2, 2)
+
+    assert result["source"]["evaluated"] == []
+    assert result["observed"] == {
+        "sources": ["10.1.1.2"],
+        "destinations": ["160.79.104.10", "192.168.40.1", "209.85.200.94"],
+        "ports": [53, 443],
+    }
