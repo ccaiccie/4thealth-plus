@@ -4,6 +4,9 @@ All notable changes to 4THealth+ are documented in this file.
 
 ## [Unreleased]
 
+### Executive Summary
+- **Changed:** `hygiene_score` is now the percentage of rules with no unnamed, unlogged, disabled, expired or never-hit finding. It was `1 − findings ÷ rules`, which counted one rule once per failed check and read 0 on small rule sets. Expect the value to step up on the first hygiene sweep after upgrading.
+
 ### Log-Based Rule Review
 - **Added: "Observed in Logs" section.** The result now lists the distinct source IPs, destination IPs and ports FortiAnalyzer logged for the rule, even when the rule's own members are subnets, `all` or `ALL` and cannot be judged used/unused. Included in the CSV export. Each column paginates on its own (10/25/50/100 per page). Read-only; the used/unused verdicts are unchanged.
 

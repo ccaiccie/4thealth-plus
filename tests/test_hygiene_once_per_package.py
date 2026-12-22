@@ -100,7 +100,7 @@ def sweep(monkeypatch):
 
 def _legacy_expectation(client):
     """The pre-refactor arithmetic: two run_checks per package, unused over unioned policies."""
-    total_findings = total_policies = 0
+    flagged_policies = total_policies = 0
     by_type = dict.fromkeys(CHECKS, 0)
     by_type["unused_objects"] = 0
     for adom in [
@@ -112,7 +112,7 @@ def _legacy_expectation(client):
         for pkg in client.get_policy_packages(adom):
             ps = client.get_policies(adom, pkg["path"])
             total_policies += len(ps)
-            total_findings += len(run_checks(ps, SUBSET))
+            flagged_policies += len({f["policy_id"] for f in run_checks(ps, SUBSET)})
             for f in run_checks(ps, list(CHECKS)):
                 by_type[f["check"]] += 1
             union.extend(ps)
@@ -127,7 +127,7 @@ def _legacy_expectation(client):
             by_type["unused_objects"] += len(u["unused_addresses"]) + len(
                 u["unused_services"]
             )
-    return total_findings, total_policies, by_type
+    return flagged_policies, total_policies, by_type
 
 
 def test_sweep_calls_run_checks_once_per_package(sweep):
@@ -151,11 +151,11 @@ def test_sweep_calls_run_checks_once_per_package(sweep):
 
 def test_sweep_totals_identical_to_legacy_on_synthetic_fleet(sweep):
     _, client = sweep
-    total_findings, total_policies, by_type = _legacy_expectation(client)
+    flagged_policies, total_policies, by_type = _legacy_expectation(client)
     assert esc._run_hygiene_sweep(object()) is True
     summary = esc.get_summary()
     assert summary["rule_count_total"] == total_policies
     assert summary["hygiene_score"] == esc._hygiene_score(
-        total_findings, total_policies
+        flagged_policies, total_policies
     )
     assert summary["rule_hygiene"]["rule_findings_by_type"] == by_type
