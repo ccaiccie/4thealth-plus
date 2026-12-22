@@ -365,20 +365,19 @@ def test_build_silent_devices_caps_at_50():
 # ── _hygiene_score ───────────────────────────────────────────────────────────
 
 def test_hygiene_score_none_when_no_policies():
-    assert _hygiene_score(total_findings=0, total_policies=0) is None
+    assert _hygiene_score(flagged_policies=0, total_policies=0) is None
 
 
 def test_hygiene_score_100_when_no_findings():
-    assert _hygiene_score(total_findings=0, total_policies=50) == 100.0
+    assert _hygiene_score(flagged_policies=0, total_policies=50) == 100.0
 
 
-def test_hygiene_score_computes_density():
-    assert _hygiene_score(total_findings=10, total_policies=50) == 80.0
+def test_hygiene_score_is_share_of_clean_policies():
+    assert _hygiene_score(flagged_policies=10, total_policies=50) == 80.0
 
 
-def test_hygiene_score_clamped_to_zero_when_findings_exceed_policies():
-    # A policy can trigger more than one check, so findings can outnumber policies.
-    assert _hygiene_score(total_findings=200, total_policies=50) == 0.0
+def test_hygiene_score_zero_when_every_policy_is_flagged():
+    assert _hygiene_score(flagged_policies=50, total_policies=50) == 0.0
 
 
 # ── _device_version ──────────────────────────────────────────────────────────
@@ -835,6 +834,28 @@ def test_run_hygiene_sweep_populates_hygiene_score_only(app_ctx):
     assert summary["version_compliance_pct"] is None
     assert summary["pending_config_diff_count"] is None
     fake_client.get_devices.assert_not_called()
+
+
+def test_run_hygiene_sweep_counts_each_flagged_rule_once(app_ctx):
+    # Rule 1 fails several checks, rule 2 none: half the rules are clean.
+    fake_client = _fake_client()
+    findings = [
+        {"check": check, "policy_id": "1"}
+        for check in ("unnamed", "disabled", "unhit")
+    ]
+    compute = {
+        "policy_count": 2,
+        "findings": findings,
+        "addr_refs": set(),
+        "svc_refs": set(),
+    }
+    with (
+        patch("app.fmg_helpers.make_client", return_value=fake_client),
+        patch.object(cache_mod, "_package_hygiene", return_value=compute),
+    ):
+        assert cache_mod._run_hygiene_sweep(app_ctx) is True
+
+    assert cache_mod.get_summary()["hygiene_score"] == 50.0
 
 
 def test_run_hygiene_sweep_preserves_existing_device_fields(app_ctx):

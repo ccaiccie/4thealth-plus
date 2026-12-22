@@ -512,7 +512,7 @@ Response:
 ```
 
 **Metrics:**
-- `hygiene_score` — findings-density across five cheap hygiene checks (unnamed, unlogged, disabled, expired, unhit), expressed as a 0–100 percentage; `null` if no policy packages are found.
+- `hygiene_score` — the percentage of policies with no finding from five cheap hygiene checks (unnamed, unlogged, disabled, expired, unhit); a policy failing several checks counts once; `null` if no policy packages are found.
 - `version_compliance_pct` — percentage of devices matching an admin-configured target version list; `null` if the list is not configured (see below).
 - `pending_config_diff_count` — total devices with out-of-sync or modified configuration across all ADOMs.
 - `firewall_online_count` / `firewalls_total` — connected vs. total FortiGate device count.

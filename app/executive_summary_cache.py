@@ -73,8 +73,8 @@ into the same in-memory _store:
 
   - Hygiene sweep (default every EXEC_SUMMARY_HYGIENE_REFRESH_MINUTES=60
     minutes): downloads every policy in every package in every non-forti*
-    ADOM to compute hygiene_score (findings-density across a restricted,
-    cheap check set). This is the expensive half — a full fleet-wide
+    ADOM to compute hygiene_score (share of policies with no finding
+    from a restricted, cheap check set). This is the expensive half — a full fleet-wide
     policy-body download — so it runs on its own, much slower cadence,
     independent of the device sweep's tighter interval. In between
     hygiene-sweep runs, hygiene_score simply keeps its last computed value.
@@ -397,11 +397,12 @@ def _lifecycle_counts(devices_by_adom: dict[str, list[dict]]) -> dict:
     }
 
 
-def _hygiene_score(total_findings: int, total_policies: int) -> float | None:
+def _hygiene_score(flagged_policies: int, total_policies: int) -> float | None:
+    """Percentage of policies with no finding from _HYGIENE_CHECKS. A policy that
+    fails several checks counts once."""
     if total_policies == 0:
         return None
-    score = 100 * (1 - total_findings / total_policies)
-    return round(max(0.0, min(100.0, score)), 1)
+    return round(100 * (total_policies - flagged_policies) / total_policies, 1)
 
 
 def _device_version(d: dict) -> str:
@@ -738,7 +739,7 @@ def _run_hygiene_sweep(app) -> bool:
         from app.hygiene import CHECKS as HYGIENE_CHECK_TYPES
         from app.hygiene import find_unused_objects_from_refs
 
-        total_findings = 0
+        flagged_policies = 0
         total_policies = 0
         by_type: dict[str, int] = dict.fromkeys(HYGIENE_CHECK_TYPES, 0)
         by_type["unused_objects"] = 0
@@ -781,7 +782,15 @@ def _run_hygiene_sweep(app) -> bool:
                     if used_at and (oldest_data_at is None or used_at < oldest_data_at):
                         oldest_data_at = used_at
                     total_policies += result["policy_count"]
-                    total_findings += result["score_findings"]
+                    # From the findings rather than a cached count, so cached
+                    # packages score the same way. Policy ids are per package.
+                    flagged_policies += len(
+                        {
+                            f["policy_id"]
+                            for f in result["findings"]
+                            if f["check"] in _HYGIENE_CHECKS
+                        }
+                    )
                     for f in result["findings"]:
                         by_type[f["check"]] = by_type.get(f["check"], 0) + 1
                     package_findings.append(
@@ -832,7 +841,7 @@ def _run_hygiene_sweep(app) -> bool:
                         exc,
                     )
 
-        hygiene_score = _hygiene_score(total_findings, total_policies)
+        hygiene_score = _hygiene_score(flagged_policies, total_policies)
 
         from app.hygiene_rollup import build_details as _build_hygiene_details
 
